@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ArrowLeft, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -9,6 +9,8 @@ export interface CheckInAnswers {
   didHabit: boolean
   howItWent: string
   reason: string
+  /** the AI friend's reply — attached once the reflection call resolves */
+  aiResponse?: string
 }
 
 interface CheckInScreenProps {
@@ -17,13 +19,29 @@ interface CheckInScreenProps {
   currentStage: GrowthStage
   /** plant's stage after one more day — shown on a "Yes" check-in */
   grownStage: GrowthStage
+  /** fetches the AI friend's reply; resolves with fallback copy on failure */
+  onReflect: (answers: CheckInAnswers) => Promise<string>
   onComplete: (answers: CheckInAnswers) => void
   onExit: () => void
 }
 
-type Step = 0 | 1 | 2 | 3
+// 0-2: questions · 3: waiting on the AI · 4: AI response card · 5: confirmation
+type Step = 0 | 1 | 2 | 3 | 4 | 5
 
 const TOTAL_QUESTIONS = 3
+
+/** Loading captions — the app's voice, not "loading..." */
+const WAIT_CAPTIONS = [
+  "reading between the lines...",
+  "thinking about your day...",
+  "sitting with that for a sec...",
+  "taking it in...",
+  "letting that land...",
+  "here with you...",
+]
+
+/** Keep the droplet on screen long enough to read as a moment, not a flash. */
+const MIN_WAIT_MS = 1800
 
 const variants = {
   enter: { opacity: 0, x: 24 },
@@ -58,11 +76,15 @@ const NO_COPY: BranchCopy = {
   confirmSub: "Try again tomorrow.",
 }
 
-export function CheckInScreen({ goalName, currentStage, grownStage, onComplete, onExit }: CheckInScreenProps) {
+export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, onComplete, onExit }: CheckInScreenProps) {
   const [step, setStep] = useState<Step>(0)
   const [didHabit, setDidHabit] = useState<boolean | null>(null)
   const [howItWent, setHowItWent] = useState("")
   const [reason, setReason] = useState("")
+  const [aiText, setAiText] = useState("")
+  // one caption per check-in, chosen once
+  const [caption] = useState(() => WAIT_CAPTIONS[Math.floor(Math.random() * WAIT_CAPTIONS.length)])
+  const reduce = useReducedMotion() ?? false
 
   // Branch question + confirmation copy on the first answer. Defaults to YES
   // copy while didHabit is null (step 0), but is never read there.
@@ -78,8 +100,18 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onComplete, 
 
   const finish = () => {
     const answers: CheckInAnswers = { didHabit: didHabit ?? false, howItWent, reason }
-    onComplete(answers)
     setStep(3)
+    // Fetch the reply (never rejects — falls back to warm copy) while the
+    // droplet plays; hold the loader a beat so it never flashes.
+    const dwell = new Promise((r) => setTimeout(r, reduce ? 600 : MIN_WAIT_MS))
+    Promise.all([onReflect(answers), dwell]).then(([text]) => {
+      const withAi: CheckInAnswers = { ...answers, aiResponse: text }
+      setAiText(text)
+      // Persist as soon as the reply exists — the check-in survives even if
+      // the user never taps Continue.
+      onComplete(withAi)
+      setStep(4)
+    })
   }
 
   return (
@@ -219,7 +251,59 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onComplete, 
           </motion.div>
         )}
 
+        {/* waiting on the AI — water droplet + caption */}
         {step === 3 && (
+          <motion.div
+            key="reflect-wait"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="flex flex-1 flex-col items-center justify-center gap-8 py-10"
+          >
+            <WaterDropLoader reduce={reduce} />
+            <p className="text-sm text-muted-foreground">{caption}</p>
+          </motion.div>
+        )}
+
+        {/* the AI friend's reply — slides up like a moment being handed over */}
+        {step === 4 && (
+          <motion.div
+            key="reflect-card"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="flex flex-1 flex-col justify-end pb-6"
+          >
+            <motion.div
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 96 }}
+              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              transition={
+                reduce
+                  ? { duration: 0.4 }
+                  : { type: "spring", stiffness: 80, damping: 14 }
+              }
+              className="rounded-3xl bg-card px-6 pb-6 pt-7 shadow-sm ring-1 ring-foreground/[0.06]"
+            >
+              <p className="text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground/80">
+                From your plant's corner
+              </p>
+              <p className="mt-3 font-heading text-lg font-medium leading-relaxed text-foreground">
+                {aiText}
+              </p>
+              <Button
+                size="lg"
+                onClick={() => setStep(5)}
+                className="mt-7 h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
+              >
+                Continue
+              </Button>
+            </motion.div>
+          </motion.div>
+        )}
+
+        {step === 5 && (
           <motion.div
             key="confirmation"
             initial={{ opacity: 0, scale: 0.97 }}
@@ -251,5 +335,80 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onComplete, 
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+/**
+ * A calm loop: a droplet forms, falls onto the soil, and a soft ripple spreads.
+ * Static droplet when `reduce` (prefers-reduced-motion) is on. Droplet uses the
+ * app's sprout green — same visual language as the Reflections stat.
+ */
+function WaterDropLoader({ reduce }: { reduce: boolean }) {
+  const CYCLE = 2.4
+
+  return (
+    <svg viewBox="0 0 96 96" className="h-32 w-32" role="img" aria-label="Watering your plant">
+      <defs>
+        <linearGradient id="wd-drop" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="oklch(0.78 0.1 150)" />
+          <stop offset="100%" stopColor="oklch(0.6 0.12 155)" />
+        </linearGradient>
+        <radialGradient id="wd-soil" cx="50%" cy="35%" r="65%">
+          <stop offset="0%" stopColor="oklch(0.4 0.05 58)" />
+          <stop offset="100%" stopColor="oklch(0.3 0.04 52)" />
+        </radialGradient>
+      </defs>
+
+      {/* soil bed */}
+      <ellipse cx="48" cy="74" rx="26" ry="7" fill="url(#wd-soil)" />
+
+      {reduce ? (
+        // static: droplet resting above the soil
+        <path
+          d="M48 42 C43.5 48.5 41.8 52.5 41.8 56 A6.2 6.2 0 0 0 54.2 56 C54.2 52.5 52.5 48.5 48 42 Z"
+          fill="url(#wd-drop)"
+        />
+      ) : (
+        <>
+          {/* droplet: forms up top, falls to the soil, fades on impact */}
+          <motion.path
+            d="M48 14 C43.5 20.5 41.8 24.5 41.8 28 A6.2 6.2 0 0 0 54.2 28 C54.2 24.5 52.5 20.5 48 14 Z"
+            fill="url(#wd-drop)"
+            style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
+            initial={false}
+            animate={{
+              scale: [0, 1, 1, 1, 0.6],
+              y: [0, 0, 0, 44, 46],
+              opacity: [0, 1, 1, 1, 0],
+            }}
+            transition={{
+              duration: CYCLE,
+              times: [0, 0.18, 0.3, 0.55, 0.62],
+              ease: ["easeOut", "linear", "linear", "easeIn", "easeOut"],
+              repeat: Infinity,
+            }}
+          />
+          {/* ripple on the soil where the drop lands */}
+          <motion.ellipse
+            cx="48"
+            cy="72"
+            rx="10"
+            ry="2.6"
+            fill="none"
+            stroke="oklch(0.68 0.1 152)"
+            strokeWidth="1.4"
+            style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
+            initial={false}
+            animate={{ scale: [0.3, 0.3, 1.7], opacity: [0, 0.55, 0] }}
+            transition={{
+              duration: CYCLE,
+              times: [0, 0.55, 0.95],
+              ease: "easeOut",
+              repeat: Infinity,
+            }}
+          />
+        </>
+      )}
+    </svg>
   )
 }

@@ -12,6 +12,8 @@ export interface CheckInRecord {
   howItWent: string
   /** answer to Q3 ("What helped?" / "What would make tomorrow different?") */
   reason: string
+  /** the AI friend's reply to this reflection (absent on pre-AI records) */
+  aiResponse?: string
 }
 
 /**

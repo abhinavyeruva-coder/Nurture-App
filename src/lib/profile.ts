@@ -1,4 +1,6 @@
-import type { CheckInRecord } from "@/lib/checkins"
+// Relative import (not "@/") — this file is in api/reflect.ts's import chain,
+// and Vercel's function bundler doesn't resolve the Vite alias.
+import type { CheckInRecord } from "./checkins"
 
 export type PlantType = "succulent" | "flower" | "herb" | "sapling"
 
