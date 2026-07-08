@@ -30,18 +30,24 @@ type Step = 0 | 1 | 2 | 3 | 4 | 5
 
 const TOTAL_QUESTIONS = 3
 
-/** Loading captions — the app's voice, not "loading..." */
-const WAIT_CAPTIONS = [
-  "reading between the lines...",
-  "thinking about your day...",
-  "sitting with that for a sec...",
-  "taking it in...",
-  "letting that land...",
-  "here with you...",
-]
+/**
+ * The "AI is thinking" animations. Weighted so the word-based ones (which use
+ * the user's own reflection) carry most days; the droplet stays as a rare treat.
+ */
+type LoaderVariant = "absorb" | "swirl" | "water"
 
-/** Keep the droplet on screen long enough to read as a moment, not a flash. */
+function pickLoader(): LoaderVariant {
+  const r = Math.random()
+  if (r < 0.45) return "absorb"
+  if (r < 0.9) return "swirl"
+  return "water"
+}
+
+/** Keep the loader on screen long enough to read as a moment, not a flash. */
 const MIN_WAIT_MS = 1800
+
+/** Warm sun-glow behind the plant while it takes the words in. */
+const GLOW_BG = "radial-gradient(closest-side, oklch(0.88 0.08 85 / 0.55), transparent 72%)"
 
 const variants = {
   enter: { opacity: 0, x: 24 },
@@ -82,13 +88,17 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
   const [howItWent, setHowItWent] = useState("")
   const [reason, setReason] = useState("")
   const [aiText, setAiText] = useState("")
-  // one caption per check-in, chosen once
-  const [caption] = useState(() => WAIT_CAPTIONS[Math.floor(Math.random() * WAIT_CAPTIONS.length)])
+  // which thinking animation plays — picked once, when loading begins
+  const [loader, setLoader] = useState<LoaderVariant>("absorb")
   const reduce = useReducedMotion() ?? false
 
   // Branch question + confirmation copy on the first answer. Defaults to YES
   // copy while didHabit is null (step 0), but is never read there.
   const copy = didHabit === false ? NO_COPY : YES_COPY
+
+  // The meatier of the two answers — this is what the thinking animations feed
+  // to the plant, so the wait feels like it's about THEIR words.
+  const substantial = (howItWent.trim().length >= reason.trim().length ? howItWent : reason).trim()
 
   const goBack = () => {
     if (step === 0) {
@@ -100,9 +110,10 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
 
   const finish = () => {
     const answers: CheckInAnswers = { didHabit: didHabit ?? false, howItWent, reason }
+    setLoader(pickLoader())
     setStep(3)
     // Fetch the reply (never rejects — falls back to warm copy) while the
-    // droplet plays; hold the loader a beat so it never flashes.
+    // thinking animation plays; hold the loader a beat so it never flashes.
     const dwell = new Promise((r) => setTimeout(r, reduce ? 600 : MIN_WAIT_MS))
     Promise.all([onReflect(answers), dwell]).then(([text]) => {
       const withAi: CheckInAnswers = { ...answers, aiResponse: text }
@@ -251,7 +262,7 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
           </motion.div>
         )}
 
-        {/* waiting on the AI — water droplet + caption */}
+        {/* waiting on the AI — the plant takes in the user's own words */}
         {step === 3 && (
           <motion.div
             key="reflect-wait"
@@ -259,10 +270,17 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="flex flex-1 flex-col items-center justify-center gap-8 py-10"
+            className="flex flex-1 flex-col items-center justify-center py-10"
           >
-            <WaterDropLoader reduce={reduce} />
-            <p className="text-sm text-muted-foreground">{caption}</p>
+            {reduce ? (
+              <StaticThinking text={substantial} stage={currentStage} />
+            ) : loader === "absorb" ? (
+              <AbsorbLoader text={substantial} stage={currentStage} />
+            ) : loader === "swirl" ? (
+              <SwirlLoader text={substantial} stage={currentStage} />
+            ) : (
+              <WaterDropLoader />
+            )}
           </motion.div>
         )}
 
@@ -339,11 +357,126 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
 }
 
 /**
- * A calm loop: a droplet forms, falls onto the soil, and a soft ripple spreads.
- * Static droplet when `reduce` (prefers-reduced-motion) is on. Droplet uses the
- * app's sprout green — same visual language as the Reflections stat.
+ * "Absorbed" — the user's own words hover above their plant, then get drawn
+ * down into the soil while the sun glow pulses: the plant drinking in what
+ * they said. Loops until the reply arrives.
  */
-function WaterDropLoader({ reduce }: { reduce: boolean }) {
+function AbsorbLoader({ text, stage }: { text: string; stage: GrowthStage }) {
+  const CYCLE = 4.2
+  return (
+    <div
+      className="relative flex h-96 w-full max-w-xs flex-col items-center justify-end"
+      role="status"
+      aria-label="Taking in what you wrote"
+    >
+      {/* warm glow behind the plant — swells as the words land in the soil */}
+      <motion.div
+        className="pointer-events-none absolute bottom-0 h-48 w-48 rounded-full"
+        style={{ background: GLOW_BG }}
+        initial={false}
+        animate={{ opacity: [0.3, 0.3, 0.7, 0.3], scale: [1, 1, 1.12, 1] }}
+        transition={{ duration: CYCLE, times: [0, 0.45, 0.72, 1], repeat: Infinity, ease: "easeInOut" }}
+      />
+      <div className="h-40 w-40">
+        <GrowthVisual stage={stage} className="h-full w-full" />
+      </div>
+      {/* their words: appear, settle, then sink into the soil */}
+      <motion.p
+        className="absolute inset-x-0 top-6 mx-auto max-w-[16rem] text-center font-heading text-base italic leading-relaxed text-foreground/80"
+        initial={false}
+        animate={{ opacity: [0, 1, 1, 0], y: [0, 0, 0, 150], scale: [1, 1, 1, 0.82] }}
+        transition={{ duration: CYCLE, times: [0, 0.14, 0.42, 0.72], repeat: Infinity, ease: "easeInOut" }}
+      >
+        “{text}”
+      </motion.p>
+    </div>
+  )
+}
+
+/**
+ * "Swirl" — fragments of the user's reflection drift around the plant, then
+ * get pulled into the pot one by one. Loops until the reply arrives.
+ */
+function SwirlLoader({ text, stage }: { text: string; stage: GrowthStage }) {
+  const CYCLE = 4.4
+  const words = text.split(/\s+/).filter(Boolean).slice(0, 10)
+  // container is 288×384 px; the plant sits bottom-center, pot mouth ≈ y 335
+  return (
+    <div className="relative h-96 w-72" role="status" aria-label="Taking in what you wrote">
+      <motion.div
+        className="pointer-events-none absolute bottom-0 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full"
+        style={{ background: GLOW_BG }}
+        initial={false}
+        animate={{ opacity: [0.3, 0.55, 0.3] }}
+        transition={{ duration: CYCLE / 2, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <div className="absolute bottom-0 left-1/2 h-40 w-40 -translate-x-1/2">
+        <GrowthVisual stage={stage} className="h-full w-full" />
+      </div>
+      {words.map((w, i) => {
+        // scatter via the golden angle — organic spread, not a grid
+        const angle = i * 2.399963
+        const rx = 78 + (i % 3) * 22
+        const ry = 92 + ((i * 5) % 4) * 14
+        const x = Math.cos(angle) * rx // px offset from container center
+        const y = Math.sin(angle) * ry * 0.55 - 10
+        // word floats at (center + x, 150 + y); gets pulled to the pot mouth
+        const dx = -x
+        const dy = 185 - y
+        return (
+          <motion.span
+            key={i}
+            className="absolute left-1/2 top-[150px] whitespace-nowrap text-sm font-medium text-foreground/70"
+            style={{ marginLeft: x, marginTop: y, translate: "-50% -50%" }}
+            initial={false}
+            animate={{
+              x: [0, 0, 6, dx],
+              y: [0, 0, -6, dy],
+              opacity: [0, 0.85, 0.85, 0],
+              scale: [0.9, 1, 1, 0.5],
+            }}
+            transition={{
+              duration: CYCLE,
+              times: [0, 0.12, 0.45, 0.78],
+              repeat: Infinity,
+              ease: "easeInOut",
+              delay: i * 0.16,
+            }}
+          >
+            {w}
+          </motion.span>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * Reduced-motion fallback for every variant: the user's words softly displayed
+ * above their plant with a gentle static glow. No motion at all.
+ */
+function StaticThinking({ text, stage }: { text: string; stage: GrowthStage }) {
+  return (
+    <div className="flex flex-col items-center gap-8" role="status" aria-label="Taking in what you wrote">
+      <p className="max-w-[16rem] text-center font-heading text-base italic leading-relaxed text-foreground/80">
+        “{text}”
+      </p>
+      <div className="relative">
+        <div className="pointer-events-none absolute -inset-6 rounded-full" style={{ background: GLOW_BG, opacity: 0.45 }} />
+        <div className="relative h-36 w-36">
+          <GrowthVisual stage={stage} className="h-full w-full" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * "Water" — the original calm loop, kept as a rare treat: a droplet forms,
+ * falls onto the soil, and a soft ripple spreads. Droplet uses the app's
+ * sprout green — same visual language as the Reflections stat.
+ */
+function WaterDropLoader() {
   const CYCLE = 2.4
 
   return (
@@ -362,53 +495,43 @@ function WaterDropLoader({ reduce }: { reduce: boolean }) {
       {/* soil bed */}
       <ellipse cx="48" cy="74" rx="26" ry="7" fill="url(#wd-soil)" />
 
-      {reduce ? (
-        // static: droplet resting above the soil
-        <path
-          d="M48 42 C43.5 48.5 41.8 52.5 41.8 56 A6.2 6.2 0 0 0 54.2 56 C54.2 52.5 52.5 48.5 48 42 Z"
-          fill="url(#wd-drop)"
-        />
-      ) : (
-        <>
-          {/* droplet: forms up top, falls to the soil, fades on impact */}
-          <motion.path
-            d="M48 14 C43.5 20.5 41.8 24.5 41.8 28 A6.2 6.2 0 0 0 54.2 28 C54.2 24.5 52.5 20.5 48 14 Z"
-            fill="url(#wd-drop)"
-            style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
-            initial={false}
-            animate={{
-              scale: [0, 1, 1, 1, 0.6],
-              y: [0, 0, 0, 44, 46],
-              opacity: [0, 1, 1, 1, 0],
-            }}
-            transition={{
-              duration: CYCLE,
-              times: [0, 0.18, 0.3, 0.55, 0.62],
-              ease: ["easeOut", "linear", "linear", "easeIn", "easeOut"],
-              repeat: Infinity,
-            }}
-          />
-          {/* ripple on the soil where the drop lands */}
-          <motion.ellipse
-            cx="48"
-            cy="72"
-            rx="10"
-            ry="2.6"
-            fill="none"
-            stroke="oklch(0.68 0.1 152)"
-            strokeWidth="1.4"
-            style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
-            initial={false}
-            animate={{ scale: [0.3, 0.3, 1.7], opacity: [0, 0.55, 0] }}
-            transition={{
-              duration: CYCLE,
-              times: [0, 0.55, 0.95],
-              ease: "easeOut",
-              repeat: Infinity,
-            }}
-          />
-        </>
-      )}
+      {/* droplet: forms up top, falls to the soil, fades on impact */}
+      <motion.path
+        d="M48 14 C43.5 20.5 41.8 24.5 41.8 28 A6.2 6.2 0 0 0 54.2 28 C54.2 24.5 52.5 20.5 48 14 Z"
+        fill="url(#wd-drop)"
+        style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
+        initial={false}
+        animate={{
+          scale: [0, 1, 1, 1, 0.6],
+          y: [0, 0, 0, 44, 46],
+          opacity: [0, 1, 1, 1, 0],
+        }}
+        transition={{
+          duration: CYCLE,
+          times: [0, 0.18, 0.3, 0.55, 0.62],
+          ease: ["easeOut", "linear", "linear", "easeIn", "easeOut"],
+          repeat: Infinity,
+        }}
+      />
+      {/* ripple on the soil where the drop lands */}
+      <motion.ellipse
+        cx="48"
+        cy="72"
+        rx="10"
+        ry="2.6"
+        fill="none"
+        stroke="oklch(0.68 0.1 152)"
+        strokeWidth="1.4"
+        style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
+        initial={false}
+        animate={{ scale: [0.3, 0.3, 1.7], opacity: [0, 0.55, 0] }}
+        transition={{
+          duration: CYCLE,
+          times: [0, 0.55, 0.95],
+          ease: "easeOut",
+          repeat: Infinity,
+        }}
+      />
     </svg>
   )
 }
