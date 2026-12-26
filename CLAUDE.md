@@ -93,8 +93,7 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 
 ## What's coming after that (Phase 3+)
 
-- ~~Onboarding flow~~ — ✅ BUILT (7-step flow with localStorage persistence)
-- User **accounts + cloud** storage — currently persisted to `localStorage` (single browser, single user; survives refresh but not device changes / clearing storage). Real accounts + sync still to do.
+- User **accounts + cloud** storage — currently persisted to `localStorage` (single browser, single user; survives refresh but not device changes / clearing storage). Real accounts + sync still to do. Until then, a simple backup/restore would protect people's plants.
 - Push notifications / daily reminders
 - Monetization (TBD — likely tied to AI insight depth, premium reflection features, plant cosmetics)
 - Extend premium per-stage art beyond the 4 species if more living things are added
@@ -157,6 +156,13 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - SVG filter `flood-color` uses hex (feDropShadow); gradient stops use oklch. SVG shape-scale animations use `transformBox: "fill-box"` + `transformOrigin` so parts grow from their base.
 - Onboarding → Home is ONE continuous moment: the planting seed and the Home seed match (both buried), the reveal springs the card in with a slight overshoot, staggers the rest, and pulses the glow once. All motion is gated behind `prefers-reduced-motion`.
 - `motion/react` is the import (not `framer-motion`). Roots "grow" via SVG `pathLength`.
+
+## Install (PWA)
+
+- `public/manifest.json`, the `apple-mobile-web-app-*` tags in `index.html` and `public/icons/` make it installable. There's no service worker: opening it needs a connection.
+- **An installed iPhone app doesn't share `localStorage` with Safari.** Someone who starts in Safari and installs later gets a fresh onboarding in the installed app.
+- Safari can clear a site's storage after 7 days of Safari use without opening it. `App.tsx` calls `navigator.storage.persist()` to ask the browser to keep it.
+- Icon and theme colors are hex copies of `--background` and `--primary`. Update them if the palette changes.
 
 ## Build / deploy
 

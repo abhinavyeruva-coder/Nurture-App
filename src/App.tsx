@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { AppFrame } from "@/components/AppFrame"
 import { HomeScreen } from "@/components/HomeScreen"
@@ -35,6 +35,13 @@ function App() {
     saveProfile(next)
     setProfile(next)
   }
+
+  // Check-ins only exist in this browser, so ask it not to clear them when it
+  // needs space. It may say no; there's nothing to do about that here.
+  const hasProfile = profile !== null
+  useEffect(() => {
+    if (hasProfile) navigator.storage?.persist?.().catch(() => {})
+  }, [hasProfile])
 
   const completeOnboarding = (p: UserProfile) => {
     updateProfile(p)

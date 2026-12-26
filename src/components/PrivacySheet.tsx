@@ -4,10 +4,11 @@ import { BottomSheet } from "@/components/BottomSheet"
 // Every line here is a promise. If what api/reflect.ts sends, or Anthropic's
 // retention policy, changes, this copy has to change with it.
 // Retention source: https://privacy.claude.com/en/articles/7996866
+// Safari's 7 days: https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/
 const SECTIONS: { title: string; body: string }[] = [
   {
     title: "What stays on your device",
-    body: "Your plant, your streak and every check-in are saved in this browser. There's no account, and we don't keep a copy. If you clear your browser data, they're gone.",
+    body: "Your plant, your streak and every check-in are saved in this browser. There's no account, and we don't keep a copy. If you clear your browser data, they're gone. Safari can also clear them if you use it for 7 days without opening Nurture.",
   },
   {
     title: "What gets sent for a reply",
