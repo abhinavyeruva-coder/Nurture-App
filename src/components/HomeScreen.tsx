@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Flame, Leaf, Droplet, Sprout, Moon, ChevronRight, ShieldCheck } from "lucide-react"
+import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, ShieldCheck, Sprout } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -105,7 +105,7 @@ export function HomeScreen({
       : {}
 
   return (
-    <div className="flex min-h-screen w-full flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),28px)]">
+    <div className="flex min-h-app w-full flex-col px-5 pt-[max(env(safe-area-inset-top),28px)]">
         {/* header */}
         <motion.header className="flex items-center justify-between" {...reveal(0.5)}>
           <div>
@@ -116,7 +116,7 @@ export function HomeScreen({
             <button
               type="button"
               aria-label="Privacy and data"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary transition-transform active:scale-95"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary press"
             >
               <ShieldCheck className="h-5 w-5" />
             </button>
@@ -146,7 +146,7 @@ export function HomeScreen({
               </Badge>
             </div>
 
-            <div className="h-56 w-56">
+            <div className="aspect-square h-[clamp(9.5rem,26.5dvh,14rem)]">
               <PlantVisual
                 type={plantType}
                 growth={growth}
@@ -213,21 +213,31 @@ export function HomeScreen({
         <motion.button
           type="button"
           onClick={onViewLog}
-          className="mt-6 flex items-center justify-between rounded-2xl bg-secondary/60 px-4 py-3 text-sm font-medium text-secondary-foreground transition-colors hover:bg-secondary"
+          className="press mt-6 flex min-h-12 items-center justify-between rounded-2xl bg-secondary/60 px-4 text-sm font-medium text-secondary-foreground hover:bg-secondary"
           {...reveal(1.1)}
         >
           View growth log & streak history
           <ChevronRight className="h-4 w-4" />
         </motion.button>
 
-        <motion.div {...reveal(1.3)}>
+        {/* stays on screen when a short phone (or Safari's toolbars) makes Home scroll */}
+        <motion.div
+          className="sticky bottom-0 z-10 -mx-5 bg-gradient-to-t from-background from-75% to-transparent px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 tall:pb-10"
+          {...reveal(1.3)}
+        >
           <Button
-            size="lg"
+            size="cta"
             onClick={onCheckIn}
             disabled={checkedInToday}
-            className="mt-3 h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-100 disabled:bg-secondary disabled:text-secondary-foreground"
+            className="disabled:opacity-100 disabled:bg-secondary disabled:text-secondary-foreground"
           >
-            {checkedInToday ? "Checked in ✓" : "Check in for today"}
+            {checkedInToday ? (
+              <>
+                Checked in <Check className="size-5" aria-hidden />
+              </>
+            ) : (
+              "Check in for today"
+            )}
           </Button>
         </motion.div>
     </div>

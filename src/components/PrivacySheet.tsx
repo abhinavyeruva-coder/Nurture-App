@@ -1,6 +1,5 @@
-import type { ReactNode } from "react"
-import { Dialog } from "radix-ui"
-import { Button } from "@/components/ui/button"
+import { useState, type ReactNode } from "react"
+import { BottomSheet } from "@/components/BottomSheet"
 
 // Every line here is a promise. If what api/reflect.ts sends, or Anthropic's
 // retention policy, changes, this copy has to change with it.
@@ -34,40 +33,17 @@ const SECTIONS: { title: string; body: string }[] = [
 
 /** Plain-English privacy sheet. Wrap the button that should open it. */
 export function PrivacySheet({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Dialog.Root>
-      <Dialog.Trigger asChild>{children}</Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-foreground/25 backdrop-blur-[2px] duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-[420px] flex-col rounded-t-[2rem] bg-card shadow-[0_-12px_40px_-12px_oklch(0.3_0.05_150/0.3)] outline-none duration-300 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom motion-reduce:animate-none"
-        >
-          <Dialog.Title className="px-6 pt-7 font-heading text-2xl font-medium text-foreground">
-            Privacy & Data
-          </Dialog.Title>
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Privacy details"
-            className="mt-4 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 pb-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            {SECTIONS.map(({ title, body }) => (
-              <section key={title}>
-                <h3 className="font-heading text-base font-medium text-foreground">{title}</h3>
-                <p className="mt-1 text-[0.95rem] leading-relaxed text-foreground/80">{body}</p>
-              </section>
-            ))}
-          </div>
-          <div className="border-t border-border px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-4">
-            <Dialog.Close asChild>
-              <Button size="lg" className="h-14 w-full rounded-2xl text-base font-medium">
-                Got it
-              </Button>
-            </Dialog.Close>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <BottomSheet open={open} onOpenChange={setOpen} title="Privacy & Data" closeLabel="Got it" trigger={children}>
+      <div className="space-y-5">
+        {SECTIONS.map(({ title, body }) => (
+          <section key={title}>
+            <h3 className="font-heading text-base font-medium text-foreground">{title}</h3>
+            <p className="mt-1 text-[0.95rem] leading-relaxed text-foreground/80">{body}</p>
+          </section>
+        ))}
+      </div>
+    </BottomSheet>
   )
 }

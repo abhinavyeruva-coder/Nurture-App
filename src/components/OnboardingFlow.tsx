@@ -16,7 +16,7 @@ interface OnboardingFlowProps {
 // Steps 0..6 → screens 1..7. The progress dots only count screens 2–6 (steps 1–5).
 const LAST_STEP = 6
 const screenRoot =
-  "flex min-h-screen w-full flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),28px)]"
+  "flex min-h-app w-full flex-col px-5 pb-10 keyboard:pb-3 pt-[max(env(safe-area-inset-top),28px)]"
 
 const slide = {
   enter: { opacity: 0, x: 24 },
@@ -88,12 +88,12 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   return (
     <div className={screenRoot}>
       {showHeader && (
-        <div className="flex h-10 items-center gap-3">
+        <div className="flex h-11 items-center gap-3">
           <button
             type="button"
             aria-label="Back"
             onClick={back}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-secondary"
+            className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
@@ -111,7 +111,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             </div>
           )}
           {/* right spacer to keep dots centered */}
-          {showDots && <span className="h-10 w-10 shrink-0" />}
+          {showDots && <span className="-mr-2 size-11 shrink-0" />}
         </div>
       )}
 
@@ -134,7 +134,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 <p className="text-base text-muted-foreground">Let's plant your first seed.</p>
               </div>
             </div>
-            <Button size="lg" onClick={next} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="cta" onClick={next}>
               Get started
             </Button>
             <PrivacyLink>How your data is handled</PrivacyLink>
@@ -156,7 +156,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 className={inputBase + " h-14 capitalize"}
               />
             </div>
-            <Button size="lg" disabled={!stepValid[1]} onClick={next} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="cta" disabled={!stepValid[1]} onClick={next}>
               Next
             </Button>
           </motion.div>
@@ -178,7 +178,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 className={inputBase + " min-h-20 resize-none py-3"}
               />
             </div>
-            <Button size="lg" disabled={!stepValid[2]} onClick={() => nextAfter(habit)} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="cta" disabled={!stepValid[2]} onClick={() => nextAfter(habit)}>
               Next
             </Button>
           </motion.div>
@@ -201,7 +201,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               />
               <PrivacyLink>Who sees this?</PrivacyLink>
             </div>
-            <Button size="lg" disabled={!stepValid[3]} onClick={() => nextAfter(why)} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="cta" disabled={!stepValid[3]} onClick={() => nextAfter(why)}>
               Next
             </Button>
           </motion.div>
@@ -220,8 +220,9 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       key={opt}
                       type="button"
                       onClick={() => setWhen(opt)}
+                      aria-pressed={selected}
                       className={
-                        "rounded-2xl py-5 text-base font-medium transition-colors " +
+                        "press rounded-2xl py-5 text-base font-medium " +
                         (selected
                           ? "bg-primary text-primary-foreground"
                           : "bg-secondary/60 text-secondary-foreground hover:bg-secondary")
@@ -233,7 +234,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 })}
               </div>
             </div>
-            <Button size="lg" disabled={!stepValid[4]} onClick={next} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="cta" disabled={!stepValid[4]} onClick={next}>
               Next
             </Button>
           </motion.div>
@@ -255,8 +256,9 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       key={opt.id}
                       type="button"
                       onClick={() => setPlant(opt.id)}
+                      aria-pressed={selected}
                       className={
-                        "flex flex-col items-center gap-2 rounded-2xl bg-card p-4 shadow-sm transition-transform duration-200 " +
+                        "flex flex-col items-center gap-2 rounded-2xl bg-card p-4 shadow-sm press " +
                         (selected
                           ? "scale-[1.03] ring-2 ring-primary"
                           : "ring-1 ring-foreground/[0.06] hover:ring-foreground/15")
@@ -269,7 +271,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 })}
               </div>
             </div>
-            <Button size="lg" disabled={!stepValid[5]} onClick={next} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="cta" disabled={!stepValid[5]} onClick={next}>
               Plant my seed
             </Button>
           </motion.div>
@@ -299,7 +301,7 @@ function PrivacyLink({ children }: { children: string }) {
     <PrivacySheet>
       <button
         type="button"
-        className="mx-auto mt-2 flex min-h-11 items-center px-4 text-sm font-medium text-muted-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:text-foreground"
+        className="mx-auto mt-2 flex min-h-11 items-center px-4 text-sm font-medium press text-muted-foreground underline decoration-foreground/25 underline-offset-4 hover:text-foreground"
       >
         {children}
       </button>
@@ -335,67 +337,67 @@ function PlantingMoment({ name, habit, onStart }: { name: string; habit: string;
     return () => clearTimeout(t)
   }, [reduce])
 
+  const appear = {
+    initial: false as const,
+    animate: revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 },
+    transition: { duration: 0.6, ease: "easeOut" as const },
+    "aria-hidden": !revealed,
+  }
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-7 text-center">
-      <svg viewBox="0 0 160 160" className="h-48 w-48" role="img" aria-label="Planting a seed">
-        {/* soil surface */}
-        <ellipse cx="80" cy="130" rx="52" ry="13" fill="oklch(0.40 0.05 58)" />
-        <ellipse cx="80" cy="126" rx="52" ry="9" fill="oklch(0.46 0.055 62)" />
+    <div className="flex flex-1 flex-col text-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-7">
+        <svg viewBox="0 0 160 160" className="h-48 w-48" role="img" aria-label="Planting a seed">
+          {/* soil surface */}
+          <ellipse cx="80" cy="130" rx="52" ry="13" fill="oklch(0.40 0.05 58)" />
+          <ellipse cx="80" cy="126" rx="52" ry="9" fill="oklch(0.46 0.055 62)" />
 
-        {/* seed drops in and settles with a spring */}
-        <motion.g
-          initial={reduce ? { y: 0 } : { y: -96 }}
-          animate={{ y: 0 }}
-          transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 80, damping: 14 }}
-        >
-          <ellipse cx="80" cy="118" rx="5.5" ry="8" fill="oklch(0.53 0.07 72)" transform="rotate(-10 80 118)" />
-          <ellipse cx="76.5" cy="113" rx="1.6" ry="2.6" fill="oklch(0.72 0.05 82)" opacity="0.5" transform="rotate(-10 80 118)" />
-        </motion.g>
-
-        {/* soil buries the lower ~75% of the seed (soft easeOut) */}
-        <motion.path
-          d="M56 127 Q80 114 104 127 Q80 131 56 127 Z"
-          fill="oklch(0.38 0.05 58)"
-          style={{ transformOrigin: "80px 127px" }}
-          initial={reduce ? { scaleY: 1, opacity: 1 } : { scaleY: 0, opacity: 0 }}
-          animate={{ scaleY: 1, opacity: 1 }}
-          transition={reduce ? { duration: 0 } : { delay: 0.75, duration: 0.5, ease: "easeOut" }}
-        />
-
-        {/* soft contact shadow where the seed meets the soil */}
-        <motion.ellipse
-          cx="80"
-          cy="113.5"
-          rx="6"
-          ry="1.6"
-          fill="#241c14"
-          initial={reduce ? { opacity: 0.22 } : { opacity: 0 }}
-          animate={{ opacity: 0.22 }}
-          transition={reduce ? { duration: 0 } : { delay: 1, duration: 0.4 }}
-        />
-      </svg>
-
-      <AnimatePresence>
-        {revealed && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="flex w-full flex-col items-center gap-7"
+          {/* seed drops in and settles with a spring */}
+          <motion.g
+            initial={reduce ? { y: 0 } : { y: -96 }}
+            animate={{ y: 0 }}
+            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 80, damping: 14 }}
           >
-            <h1 className="max-w-xs font-heading text-2xl font-medium leading-snug text-foreground">
-              Your journey to {habit} starts now, {name}.
-            </h1>
-            <Button
-              size="lg"
-              onClick={onStart}
-              className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              Start growing
-            </Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <ellipse cx="80" cy="118" rx="5.5" ry="8" fill="oklch(0.53 0.07 72)" transform="rotate(-10 80 118)" />
+            <ellipse cx="76.5" cy="113" rx="1.6" ry="2.6" fill="oklch(0.72 0.05 82)" opacity="0.5" transform="rotate(-10 80 118)" />
+          </motion.g>
+
+          {/* soil buries the lower ~75% of the seed (soft easeOut) */}
+          <motion.path
+            d="M56 127 Q80 114 104 127 Q80 131 56 127 Z"
+            fill="oklch(0.38 0.05 58)"
+            style={{ transformOrigin: "80px 127px" }}
+            initial={reduce ? { scaleY: 1, opacity: 1 } : { scaleY: 0, opacity: 0 }}
+            animate={{ scaleY: 1, opacity: 1 }}
+            transition={reduce ? { duration: 0 } : { delay: 0.75, duration: 0.5, ease: "easeOut" }}
+          />
+
+          {/* soft contact shadow where the seed meets the soil */}
+          <motion.ellipse
+            cx="80"
+            cy="113.5"
+            rx="6"
+            ry="1.6"
+            fill="#241c14"
+            initial={reduce ? { opacity: 0.22 } : { opacity: 0 }}
+            animate={{ opacity: 0.22 }}
+            transition={reduce ? { duration: 0 } : { delay: 1, duration: 0.4 }}
+          />
+        </svg>
+
+        {/* takes up its space from the start, so the seed doesn't jump when it appears */}
+        <motion.h1
+          {...appear}
+          className="max-w-xs font-heading text-2xl font-medium leading-snug text-foreground"
+        >
+          Your journey to {habit} starts now, {name}.
+        </motion.h1>
+      </div>
+      <motion.div {...appear}>
+        <Button size="cta" onClick={onStart} disabled={!revealed}>
+          Start growing
+        </Button>
+      </motion.div>
     </div>
   )
 }

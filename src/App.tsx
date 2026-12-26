@@ -9,6 +9,7 @@ import type { CheckInRecord } from "@/lib/checkins"
 import { growthOn } from "@/lib/growth"
 import { loadProfile, saveProfile, type UserProfile } from "@/lib/profile"
 import { buildReflectRequest, fetchReflection, journeyDayOn, pickFallback, type ReflectResult } from "@/lib/reflect"
+import { useKeyboard } from "@/lib/useKeyboard"
 import { useToday } from "@/lib/useToday"
 
 type Screen = "home" | "checkin" | "log"
@@ -20,6 +21,7 @@ function App() {
   // One-time onboarding → home reveal (plant grows, UI staggers in).
   const [intro, setIntro] = useState(false)
 
+  useKeyboard()
   const today = useToday()
   // The day being checked in for. Set when the check-in opens, so one that
   // runs past midnight still counts for the day it was about.

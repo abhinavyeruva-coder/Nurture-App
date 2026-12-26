@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ArrowLeft, Check, X } from "lucide-react"
+import { AiLabel } from "@/components/AiLabel"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { PlantVisual } from "@/components/PlantVisual"
@@ -147,7 +148,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),28px)]">
+    <div className="flex min-h-app w-full flex-col px-5 pb-10 keyboard:pb-3 pt-[max(env(safe-area-inset-top),28px)]">
       {step < 3 && (
         <>
           <div className="flex items-center gap-3">
@@ -155,7 +156,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
               type="button"
               aria-label="Back"
               onClick={goBack}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-secondary"
+              className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
@@ -174,7 +175,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
               {step + 1}/{TOTAL_QUESTIONS}
             </span>
           </div>
-          <p className="mt-5 text-center text-sm font-medium tracking-wide text-muted-foreground">
+          <p className="mt-5 text-center text-sm font-medium tracking-wide text-muted-foreground keyboard:hidden">
             {goalName}
           </p>
         </>
@@ -189,22 +190,24 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             animate="center"
             exit="exit"
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="flex flex-1 flex-col items-center justify-center gap-10 py-10"
+            className="flex flex-1 flex-col"
           >
-            <h2 className="max-w-xs text-center font-heading text-2xl font-medium text-foreground">
-              Did you do your habit today?
-            </h2>
-            <div className="flex w-full max-w-xs gap-4">
+            <div className="flex flex-1 items-center justify-center">
+              <h2 className="max-w-xs text-center font-heading text-3xl font-medium leading-tight text-foreground">
+                Did you do your habit today?
+              </h2>
+            </div>
+            <div className="flex w-full gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setDidHabit(true)
                   setStep(1)
                 }}
-                className="flex flex-1 flex-col items-center gap-2 rounded-2xl bg-primary px-4 py-7 text-primary-foreground transition-transform active:scale-[0.97]"
+                className="flex flex-1 flex-col items-center gap-2 rounded-2xl bg-primary press px-4 py-8 text-primary-foreground"
               >
                 <Check className="h-6 w-6" />
-                <span className="text-sm font-medium">Yes</span>
+                <span className="text-base font-medium">Yes</span>
               </button>
               <button
                 type="button"
@@ -212,10 +215,10 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
                   setDidHabit(false)
                   setStep(1)
                 }}
-                className="flex flex-1 flex-col items-center gap-2 rounded-2xl bg-secondary px-4 py-7 text-secondary-foreground transition-transform active:scale-[0.97]"
+                className="flex flex-1 flex-col items-center gap-2 rounded-2xl bg-secondary press px-4 py-8 text-secondary-foreground"
               >
                 <X className="h-6 w-6" />
-                <span className="text-sm font-medium">No</span>
+                <span className="text-base font-medium">No</span>
               </button>
             </div>
           </motion.div>
@@ -291,20 +294,15 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
                 <p className="text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground">
                   From your plant's corner
                 </p>
-                {reply?.source === "ai" && (
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[0.7rem] font-medium text-secondary-foreground">
-                    <span aria-hidden>AI</span>
-                    <span className="sr-only">Written by AI</span>
-                  </span>
-                )}
+                {reply?.source === "ai" && <AiLabel />}
               </div>
-              <p className="mt-3 font-heading text-lg font-medium leading-relaxed text-foreground">
+              <p className="mt-3 select-text font-heading text-lg font-medium leading-relaxed text-foreground">
                 {reply?.text}
               </p>
               <Button
-                size="lg"
+                size="cta"
                 onClick={() => setStep(5)}
-                className="mt-7 h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
+                className="mt-7"
               >
                 Continue
               </Button>
@@ -323,33 +321,31 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
-            className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center"
+            className="flex flex-1 flex-col text-center"
           >
-            <div className="h-44 w-44">
-              <PlantVisual
-                type={plantType}
-                growth={growth}
-                animateIn={growth.stage !== before.stage || wokeUp}
-                growRoots
-                reducedMotion={reduce}
-                className="h-full w-full"
-              />
+            <div className="flex flex-1 flex-col items-center justify-center gap-4">
+              <div className="h-56 w-56">
+                <PlantVisual
+                  type={plantType}
+                  growth={growth}
+                  animateIn={growth.stage !== before.stage || wokeUp}
+                  growRoots
+                  reducedMotion={reduce}
+                  className="h-full w-full"
+                />
+              </div>
+              <h2 className="max-w-xs font-heading text-2xl font-medium text-foreground">
+                {wokeUp ? "Your plant is awake again." : copy.confirmTitle}
+              </h2>
+              <p className="max-w-xs text-base text-muted-foreground">
+                {wokeUp
+                  ? "Two days in a row did it. See you tomorrow."
+                  : didHabit && growth.dormant
+                    ? "It's starting to stir. One more day in a row wakes it up."
+                    : copy.confirmSub}
+              </p>
             </div>
-            <h2 className="max-w-xs font-heading text-2xl font-medium text-foreground">
-              {wokeUp ? "Your plant is awake again." : copy.confirmTitle}
-            </h2>
-            <p className="max-w-xs text-sm text-muted-foreground">
-              {wokeUp
-                ? "Two days in a row did it. See you tomorrow."
-                : didHabit && growth.dormant
-                  ? "It's starting to stir. One more day in a row wakes it up."
-                  : copy.confirmSub}
-            </p>
-            <Button
-              size="lg"
-              onClick={onExit}
-              className="mt-2 h-14 w-full max-w-xs rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
-            >
+            <Button size="cta" onClick={onExit}>
               Back to Home
             </Button>
           </motion.div>
@@ -384,31 +380,28 @@ function Question({ title, placeholder, value, onChange, nextLabel, onNext }: Qu
       animate="center"
       exit="exit"
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="flex flex-1 flex-col justify-center gap-6 py-10"
+      className="flex flex-1 flex-col"
     >
-      <h2 id="question-title" className="text-center font-heading text-2xl font-medium text-foreground">
-        {title}
-      </h2>
-      <div className="space-y-3">
-        <Textarea
-          autoFocus
-          aria-labelledby="question-title"
-          aria-describedby="question-hint"
-          value={value}
-          onChange={(e) => onChange(e.target.value.slice(0, 160))}
-          placeholder={placeholder}
-          className="min-h-28 resize-none rounded-2xl border-none bg-card px-4 py-3 text-base shadow-sm ring-1 ring-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
-        />
-        <p id="question-hint" aria-live="polite" className="text-center text-sm text-muted-foreground">
-          {hint}
-        </p>
+      <div className="flex flex-1 flex-col justify-center gap-6 py-6 keyboard:gap-3 keyboard:py-3">
+        <h2 id="question-title" className="text-center font-heading text-2xl font-medium text-foreground">
+          {title}
+        </h2>
+        <div className="space-y-3">
+          <Textarea
+            autoFocus
+            aria-labelledby="question-title"
+            aria-describedby="question-hint"
+            value={value}
+            onChange={(e) => onChange(e.target.value.slice(0, 160))}
+            placeholder={placeholder}
+            className="min-h-28 resize-none rounded-2xl border-none bg-card px-4 py-3 text-base shadow-sm ring-1 ring-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <p id="question-hint" aria-live="polite" className="text-center text-sm text-muted-foreground">
+            {hint}
+          </p>
+        </div>
       </div>
-      <Button
-        size="lg"
-        disabled={!enough}
-        onClick={onNext}
-        className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
-      >
+      <Button size="cta" disabled={!enough} onClick={onNext}>
         {nextLabel}
       </Button>
     </motion.div>

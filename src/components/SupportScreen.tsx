@@ -31,7 +31,7 @@ export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: 
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
-      className="flex flex-1 flex-col"
+      className="flex flex-1 select-text flex-col"
     >
       <div className="flex flex-1 flex-col justify-center gap-4 py-8">
         <h2
@@ -58,13 +58,13 @@ export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: 
       </div>
 
       <div className="flex flex-col gap-3">
-        <Button asChild size="lg" className="h-14 w-full rounded-2xl text-base font-medium">
+        <Button asChild size="cta">
           <a href="tel:988">
             <Phone className="size-5" aria-hidden />
             Call 988
           </a>
         </Button>
-        <Button asChild size="lg" variant="secondary" className="h-14 w-full rounded-2xl text-base font-medium">
+        <Button asChild size="cta" variant="secondary">
           <a href="sms:988">
             <MessageCircle className="size-5" aria-hidden />
             Text 988
@@ -83,7 +83,7 @@ export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: 
         >
           Outside the US? Find a helpline
         </a>
-        <Button size="lg" variant="ghost" onClick={onDone} className="h-12 w-full rounded-2xl text-base font-medium">
+        <Button size="cta" variant="ghost" onClick={onDone} className="h-12">
           {doneLabel}
         </Button>
       </div>

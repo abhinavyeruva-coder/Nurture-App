@@ -35,7 +35,7 @@ This is NOT just a streak app. It's a self-awareness tool disguised as a habit a
   - No confirmation: "Honesty is its own kind of growth."
   - The loader and confirmation show the user's own plant (`PlantVisual`); the roots draw in on the confirmation
   - Yes increments streak. No does NOT increment streak. Both count toward Reflections counter if user wrote a response. Every check-in is saved to the profile's `checkIns[]` in localStorage.
-- **Growth Log** — Monthly calendar view (driven by the profile's real `checkIns`) with green dots for Yes days, soft red for No days, neutral for empty. Today has a subtle ring. Tapping a checked-in day opens a detail view with both reflections. Legend: green = "Showed up", red = "Reflected".
+- **Growth Log** — Monthly calendar view (driven by the profile's real `checkIns`) with green dots for Yes days, soft red for No days, neutral for empty. Today has a subtle ring. Tapping a checked-in day opens a sheet with both reflections and the AI's reply if there was one. Legend: filled green = "Showed up", outlined red = "Reflected" (the shape differs so it doesn't rely on color).
 
 ## The plant system
 
@@ -127,7 +127,9 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `src/lib/profile.ts` — `UserProfile` type + `PlantType`, and `loadProfile` / `saveProfile` / `createProfile`. localStorage key is **`nurture_user`** (JSON). `loadProfile` validates shape and returns null on missing/corrupt.
 - `src/lib/safety.ts` — `detectCrisis()`, the on-device crisis phrase list. No regex lookbehind (breaks older iOS Safari).
 - `src/components/SupportScreen.tsx` — crisis support screen, used by check-in and onboarding.
-- `src/components/PrivacySheet.tsx` — Privacy & Data sheet (Radix Dialog). Opened from Home's shield button, onboarding's welcome screen and the "why" step.
+- `src/components/BottomSheet.tsx` — the one bottom sheet (Radix Dialog + Motion). Swipe down, tap outside, Escape or the button closes it. If the content scrolls, only the top of the sheet drags.
+- `src/components/AiLabel.tsx` — the "AI" tag for words the AI really wrote.
+- `src/components/PrivacySheet.tsx` — Privacy & Data copy in a `BottomSheet`. Opened from Home's shield button, onboarding's welcome screen and the "why" step.
 - `src/lib/reflect.ts` — builds the AI request, calls `/api/reflect`, returns a `ReflectResult` (`text`, `needsSupport`, `source`). Shared with `api/reflect.ts`, so it must use relative imports.
 - `tests/` — `npm test` (Node's built-in runner; Anthropic is mocked). Add a case to `safety.test.ts` whenever the phrase list changes.
 - `src/components/OnboardingFlow.tsx` — the 7-step flow (slide/spring transitions, progress dots for steps 2–6, per-step validation). Contains `PlantingMoment` (Screen 7): seed drops with a spring + buries (soft easeOut), then the personalized message + "Start growing".
@@ -142,7 +144,11 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 
 ## Implementation notes & gotchas (read before touching layout)
 
-- **Safe-area padding lives at SCREEN level, never as a stacked wrapper.** Each screen root uses `pt-[max(env(safe-area-inset-top),28px)]` ON its own `min-h-screen` box (border-box, so the inset is absorbed inside the 100vh). Do NOT add a separate padded wrapper around a `min-h-screen` element — that stacks `inset + 100vh > 100vh`, which caused a desktop scrollbar and knocked the frame off-center. This bug was diagnosed and fixed; don't reintroduce it.
+- **Safe-area padding lives at SCREEN level, never as a stacked wrapper.** Each screen root uses `pt-[max(env(safe-area-inset-top),28px)]` ON its own `min-h-app` box (border-box, so the inset is absorbed inside the screen height). Do NOT add a separate padded wrapper around a `min-h-app` element — that stacks `inset + 100% > 100%`, which caused a desktop scrollbar and knocked the frame off-center. This bug was diagnosed and fixed; don't reintroduce it.
+- **Use `min-h-app`, not `min-h-screen`.** It's the visible height (`100dvh`), and shrinks to what's above the keyboard while typing (`useKeyboard.ts`). Use the `keyboard:` variant to tighten spacing then.
+- **The main action goes at the bottom**: `<Button size="cta">` after a `flex-1` area holding everything else. Tap targets are at least 44×44px. Anything pressable that isn't a `Button` gets the `press` class.
+- Home's check-in button is `sticky` so it stays in reach on short screens. That needs `overflow-clip` (not `overflow-hidden`) on `AppFrame`.
+- Text can't be selected by default. Put `select-text` on anything the user or the AI wrote, and on helpline text.
 - `index.html` viewport meta must keep `viewport-fit=cover` or iOS reports `env(safe-area-inset-top)` as 0.
 - The 5th growth stage is named `flowering` in code (not "flourishing").
 - Reflections counter increments on ANY check-in with written text (Yes or No); only Yes increments the streak.

@@ -4,6 +4,24 @@
 @import "@fontsource-variable/manrope";
 
 @custom-variant dark (&:is(.dark *));
+/* while the on-screen keyboard is open — see useKeyboard.ts */
+@custom-variant keyboard (&:is(html[data-keyboard] *));
+
+/* screens tall enough that nothing has to scroll */
+@custom-variant tall (@media (min-height: 780px));
+
+/* full screen, or what's left above the keyboard */
+@utility min-h-app {
+  min-height: var(--app-height, 100dvh);
+}
+
+/* tap feedback for anything pressable. Uses `scale`, so it never fights Motion's `transform`. */
+@utility press {
+  transition: scale 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out;
+  &:active:not(:disabled) {
+    scale: 0.96;
+  }
+}
 
 @theme inline {
     --font-heading: 'Fraunces Variable', serif;
@@ -156,8 +174,20 @@
   * {
     @apply border-border outline-ring/50;
     }
+  html, body {
+    overscroll-behavior: none;
+    }
+  /* Labels and buttons shouldn't highlight on a long press. Anything a person
+     wrote or might want to copy opts back in with `select-text`. */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground select-none;
+    }
+  input, textarea {
+    @apply select-text;
+    }
+  button, a {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;

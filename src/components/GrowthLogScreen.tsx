@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
-import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { AiLabel } from "@/components/AiLabel"
+import { BottomSheet } from "@/components/BottomSheet"
 import {
   type CheckInRecord,
   toDateKey,
@@ -15,6 +15,10 @@ interface GrowthLogScreenProps {
   today: string
   onBack: () => void
 }
+
+// Filled for Yes, outlined for No, so the two don't rely on red and green alone.
+const YES_TILE = "bg-[oklch(0.62_0.13_142/0.24)] text-[oklch(0.30_0.06_150)]"
+const NO_TILE = "border-[1.5px] border-[oklch(0.60_0.12_45/0.5)] bg-[oklch(0.60_0.12_45/0.07)] text-[oklch(0.46_0.11_45)]"
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
@@ -71,14 +75,14 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
   const selected = selectedKey ? byDate.get(selectedKey) : undefined
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),28px)]">
+    <div className="relative flex min-h-app w-full flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),28px)]">
       {/* header */}
       <header className="flex items-center gap-3">
         <button
           type="button"
           aria-label="Back"
           onClick={onBack}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-secondary"
+          className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -94,7 +98,7 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
           type="button"
           aria-label="Previous month"
           onClick={() => setViewMonth(new Date(year, month - 1, 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/60 transition-colors hover:bg-secondary"
+          className="press flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-secondary"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -107,15 +111,15 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
           type="button"
           aria-label="Next month"
           onClick={() => setViewMonth(new Date(year, month + 1, 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/60 transition-colors hover:bg-secondary"
+          className="press flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-secondary"
         >
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
       {/* calendar */}
-      <div className="mt-5 rounded-3xl bg-card p-4 shadow-sm ring-1 ring-foreground/[0.06]">
-        <div className="grid grid-cols-7 gap-1.5">
+      <div className="mt-4 rounded-3xl bg-card px-1.5 pb-2 pt-4 shadow-sm ring-1 ring-foreground/[0.06]">
+        <div className="grid grid-cols-7">
           {WEEKDAYS.map((d, i) => (
             <div
               key={i}
@@ -132,35 +136,29 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
             const rec = byDate.get(key)
             const isToday = key === today
 
-            const base =
-              "relative flex aspect-square items-center justify-center rounded-xl text-sm transition-colors"
-            const ring = isToday ? " ring-2 ring-primary/45" : ""
+            // The tile is inset so the whole 44px+ cell can be tapped.
+            const tile =
+              "absolute inset-[3px] flex items-center justify-center rounded-xl text-sm" +
+              (isToday ? " ring-2 ring-primary/45" : "")
 
             if (!rec) {
               // Empty day — neutral, not tappable.
               return (
-                <div
-                  key={key}
-                  className={base + ring + " text-foreground/35"}
-                >
-                  {day}
+                <div key={key} className="relative aspect-square">
+                  <span className={tile + " text-muted-foreground/70"}>{day}</span>
                 </div>
               )
             }
-
-            const tone = rec.didHabit
-              ? "bg-[oklch(0.62_0.13_142/0.20)] text-[oklch(0.30_0.06_150)] font-medium hover:bg-[oklch(0.62_0.13_142/0.28)]"
-              : "bg-[oklch(0.60_0.12_45/0.16)] text-[oklch(0.46_0.11_45)] font-medium hover:bg-[oklch(0.60_0.12_45/0.24)]"
 
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => setSelectedKey(key)}
-                aria-label={`${formatLongDate(key)} — ${rec.didHabit ? "showed up" : "reflected"}`}
-                className={base + ring + " " + tone + " active:scale-[0.94]"}
+                aria-label={`${formatLongDate(key)}, ${rec.didHabit ? "showed up" : "reflected"}`}
+                className="press relative aspect-square rounded-xl"
               >
-                {day}
+                <span className={`${tile} font-medium ${rec.didHabit ? YES_TILE : NO_TILE}`}>{day}</span>
               </button>
             )
           })}
@@ -174,7 +172,7 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
           Showed up
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--clay)]" />
+          <span className="h-2.5 w-2.5 rounded-full border-2 border-[var(--clay)]" />
           Reflected
         </span>
       </div>
@@ -192,85 +190,51 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
         .
       </p>
 
-      {/* day detail bottom sheet */}
-      <AnimatePresence>
-        {selected && (
-          <motion.div
-            className="absolute inset-0 z-20 flex flex-col justify-end"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => setSelectedKey(null)}
-              className="absolute inset-0 bg-foreground/20 backdrop-blur-[2px]"
-            />
-            <motion.div
-              key={selectedKey}
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="relative z-10 rounded-t-[2rem] bg-card px-6 pb-9 pt-5 shadow-[0_-12px_40px_-12px_oklch(0.3_0.05_150/0.3)]"
+      <BottomSheet
+        open={selected !== undefined}
+        onOpenChange={(open) => !open && setSelectedKey(null)}
+        title={selected ? formatLongDate(selected.date) : ""}
+        closeLabel="Back to log"
+        badge={
+          selected && (
+            <span
+              className={
+                "shrink-0 rounded-full px-3 py-1 text-xs font-medium " +
+                (selected.didHabit
+                  ? "bg-[oklch(0.62_0.13_142/0.18)] text-[oklch(0.30_0.06_150)]"
+                  : "bg-[oklch(0.60_0.12_45/0.16)] text-[oklch(0.46_0.11_45)]")
+              }
             >
-              <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-foreground/10" />
-
-              <div className="flex items-center justify-between">
-                <p className="font-heading text-xl font-medium text-foreground">
-                  {formatLongDate(selectedKey!)}
-                </p>
-                <span
-                  className={
-                    "shrink-0 rounded-full px-3 py-1 text-xs font-medium " +
-                    (selected.didHabit
-                      ? "bg-[oklch(0.62_0.13_142/0.18)] text-[oklch(0.30_0.06_150)]"
-                      : "bg-[oklch(0.60_0.12_45/0.16)] text-[oklch(0.46_0.11_45)]")
-                  }
-                >
-                  {selected.didHabit ? "Showed up" : "Reflected"}
-                </span>
-              </div>
-
-              <div className="mt-6 space-y-5">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground/80">
-                    {selected.didHabit ? "How did it feel?" : "What got in the way?"}
-                  </p>
-                  <p className="mt-1.5 text-[0.95rem] leading-relaxed text-foreground/90">
-                    {selected.howItWent}
-                  </p>
-                </div>
-                {selected.reason && (
-                  <>
-                    <div className="h-px bg-border" />
-                    <div>
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground/80">
-                        {selected.didHabit
-                          ? "What helped you show up?"
-                          : "What would make tomorrow different?"}
-                      </p>
-                      <p className="mt-1.5 text-[0.95rem] leading-relaxed text-foreground/90">
-                        {selected.reason}
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <Button
-                size="lg"
-                onClick={() => setSelectedKey(null)}
-                className="mt-8 h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                Back to log
-              </Button>
-            </motion.div>
-          </motion.div>
+              {selected.didHabit ? "Showed up" : "Reflected"}
+            </span>
+          )
+        }
+      >
+        {selected && (
+          <div className="divide-y divide-border *:py-5 *:first:pt-0 *:last:pb-0">
+            <Answer question={selected.didHabit ? "How did it feel?" : "What got in the way?"} text={selected.howItWent} />
+            {selected.reason && (
+              <Answer
+                question={selected.didHabit ? "What helped you show up?" : "What would make tomorrow different?"}
+                text={selected.reason}
+              />
+            )}
+            {selected.aiResponse && <Answer question="From your plant's corner" text={selected.aiResponse} ai />}
+          </div>
         )}
-      </AnimatePresence>
+      </BottomSheet>
+    </div>
+  )
+}
+
+function Answer({ question, text, ai = false }: { question: string; text: string; ai?: boolean }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{question}</p>
+        {ai && <AiLabel />}
+      </div>
+      <p className={"mt-1.5 leading-relaxed text-foreground/90 " + (ai ? "font-heading text-base" : "text-[0.95rem]")}>{text}</p>
     </div>
   )
 }

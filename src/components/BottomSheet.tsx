@@ -1,0 +1,125 @@
+import { useRef, useState, type PointerEvent, type ReactNode } from "react"
+import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "motion/react"
+import { Dialog } from "radix-ui"
+import { Button } from "@/components/ui/button"
+
+/** How far (px) or how fast (px/s) a downward swipe has to go to close the sheet. */
+const CLOSE_DISTANCE = 110
+const CLOSE_SPEED = 500
+
+interface BottomSheetProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  /** sits to the right of the title */
+  badge?: ReactNode
+  closeLabel: string
+  children: ReactNode
+  /** optional button that opens the sheet */
+  trigger?: ReactNode
+}
+
+/**
+ * A sheet that slides up from the bottom and closes by swiping down, tapping
+ * outside, Escape, or its button. Radix handles focus and screen readers.
+ */
+export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, children, trigger }: BottomSheetProps) {
+  const reduce = useReducedMotion() ?? false
+  const drag = useDragControls()
+  const body = useRef<HTMLDivElement>(null)
+  // Content taller than the sheet has to scroll, so there only the top drags.
+  const [scrolls, setScrolls] = useState(false)
+
+  const measure = (el: HTMLDivElement | null) => {
+    body.current = el
+    if (el) setScrolls(el.scrollHeight > el.clientHeight + 1)
+  }
+
+  const startDrag = (e: PointerEvent) => {
+    const inBody = body.current?.contains(e.target as Node) ?? false
+    // Leave the text to scrolling, and to mouse selection.
+    if (inBody && (scrolls || e.pointerType === "mouse")) return
+    drag.start(e)
+  }
+
+  const endDrag = (_: unknown, { offset, velocity }: PanInfo) => {
+    if (offset.y > CLOSE_DISTANCE || velocity.y > CLOSE_SPEED) onOpenChange(false)
+  }
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
+      <AnimatePresence>
+        {open && (
+          <Dialog.Portal forceMount>
+            <Dialog.Overlay asChild forceMount>
+              <motion.div
+                className="fixed inset-0 z-40 bg-foreground/25 backdrop-blur-[2px]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              />
+            </Dialog.Overlay>
+            <Dialog.Content
+              asChild
+              forceMount
+              aria-describedby={undefined}
+              // Focus the sheet, so its title is read out and no control lights up.
+              onOpenAutoFocus={(e) => {
+                e.preventDefault()
+                ;(e.currentTarget as HTMLElement).focus()
+              }}
+            >
+              <motion.div
+                drag="y"
+                dragListener={false}
+                dragControls={drag}
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: 1 }}
+                onPointerDown={startDrag}
+                onDragEnd={endDrag}
+                initial={reduce ? { opacity: 0 } : { y: "100%" }}
+                animate={reduce ? { opacity: 1 } : { y: 0 }}
+                exit={reduce ? { opacity: 0 } : { y: "100%" }}
+                transition={reduce ? { duration: 0.2 } : { type: "spring", stiffness: 320, damping: 34 }}
+                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-[420px] flex-col rounded-t-[2rem] bg-card shadow-[0_-12px_40px_-12px_oklch(0.3_0.05_150/0.3)] outline-none"
+              >
+                <div className="touch-none px-6 pb-4 pt-3">
+                  <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-foreground/15" aria-hidden />
+                  <div className="flex items-center justify-between gap-3">
+                    <Dialog.Title className="font-heading text-xl font-medium text-foreground">{title}</Dialog.Title>
+                    {badge}
+                  </div>
+                </div>
+                <div
+                  ref={measure}
+                  tabIndex={scrolls ? 0 : undefined}
+                  role={scrolls ? "region" : undefined}
+                  aria-label={scrolls ? title : undefined}
+                  className={
+                    "min-h-0 flex-1 select-text overflow-y-auto overscroll-contain px-6 pb-5 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring " +
+                    (scrolls ? "touch-pan-y" : "touch-none")
+                  }
+                >
+                  {children}
+                </div>
+                <div
+                  className={
+                    "touch-none px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-4 " + (scrolls ? "border-t border-border" : "")
+                  }
+                >
+                  <Dialog.Close asChild>
+                    <Button size="cta">{closeLabel}</Button>
+                  </Dialog.Close>
+                </div>
+                {/* covers the gap if the spring overshoots */}
+                <div className="absolute inset-x-0 top-full h-24 bg-card" aria-hidden />
+              </motion.div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
+  )
+}
