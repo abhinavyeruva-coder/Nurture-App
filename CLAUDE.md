@@ -57,6 +57,13 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 ## AI layer (built)
 
 - After both answers, `/api/reflect` (Vercel function) asks Claude for a short reply in a close friend's voice, using the profile and the last 10 check-ins. The key is read only from `ANTHROPIC_API_KEY` on the server.
+- Model: `claude-sonnet-5-6` at `low` effort. Set `REFLECT_MODEL` in Vercel to try another (e.g. `claude-haiku-5-5`). Thinking can't be turned off on Sonnet 5.6 and counts toward `max_tokens`, so don't lower that to shorten replies; change the prompt.
+- The system prompt is fixed text. Everything the user typed goes in the user message as JSON, never in the system prompt.
+- **Time capsule:** on the first AI reply on or after journey day 14, 30 and 60, the AI brings back the original why. Worked out from `checkIns` (`milestoneFor` in `src/lib/reflect.ts`), so nothing extra is stored.
+- The check-in is saved **before** the AI is called; `onReply` adds the reply later.
+- Answers need 15 characters (`isEnough`). Crisis language skips that minimum.
+- **Endpoint protection:** cross-site requests are refused, text is cut to the app's own limits, calls time out after 8s, and `api/_rateLimit.ts` allows 20 calls per 10 minutes and 150 per day per IP. Counts are per serverless instance unless `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set.
+- Vercel runs `api/` as native ES modules: **runtime** imports there need a `.js` extension (type-only imports don't).
 - `/api` doesn't run in Vite dev, so locally every reply is a fallback line. Test the real voice on a Vercel preview.
 
 ## Safety and trust rules (don't weaken these)

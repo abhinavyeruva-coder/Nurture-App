@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 interface SupportScreenProps {
   /** the AI's own words, when it was the AI that noticed; omitted for on-device matches */
   message?: string
+  /** whether what they wrote already went to the AI */
+  sentToAi?: boolean
   doneLabel: string
   onDone: () => void
 }
@@ -14,7 +16,7 @@ interface SupportScreenProps {
  * Shown instead of the usual flow when someone may be in crisis. Works offline
  * and deliberately has no plant, streak, or celebration anywhere on it.
  */
-export function SupportScreen({ message, doneLabel, onDone }: SupportScreenProps) {
+export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: SupportScreenProps) {
   const reduce = useReducedMotion() ?? false
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -40,7 +42,7 @@ export function SupportScreen({ message, doneLabel, onDone }: SupportScreenProps
           You don't have to carry this alone.
         </h2>
         <p className="text-base leading-relaxed text-foreground/85">
-          {message ??
+          {message ||
             "Thank you for putting that into words. What you're feeling matters, and you deserve to talk to a real person about it. You don't need to have it figured out first."}
         </p>
         {/* the AI's message already suggests telling someone */}
@@ -51,7 +53,7 @@ export function SupportScreen({ message, doneLabel, onDone }: SupportScreenProps
         )}
         <p className="text-sm leading-relaxed text-muted-foreground">
           Nurture can't alert anyone for you.
-          {!message && " What you wrote stayed on this device. It wasn't sent to the AI."}
+          {!sentToAi && " What you wrote stayed on this device. It wasn't sent to the AI."}
         </p>
       </div>
 

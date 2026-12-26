@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { AppFrame } from "@/components/AppFrame"
 import { HomeScreen } from "@/components/HomeScreen"
@@ -27,18 +27,26 @@ function App() {
   // One-time onboarding → home reveal (plant grows, UI staggers in).
   const [intro, setIntro] = useState(false)
 
+  // The AI reply lands seconds after the check-in is saved, so changes are
+  // applied to the latest profile rather than the one from an older render.
+  const latest = useRef(profile)
+  const updateProfile = (next: UserProfile) => {
+    latest.current = next
+    saveProfile(next)
+    setProfile(next)
+  }
+
   const completeOnboarding = (p: UserProfile) => {
-    saveProfile(p)
-    setProfile(p)
+    updateProfile(p)
     setIntro(true)
     setScreen("home")
   }
 
   // Ask the AI friend for a reply to today's reflection. Never rejects —
-  // fetchReflection retries once, then falls back to warm generic copy.
+  // fetchReflection falls back to warm generic copy.
   const handleReflect = (answers: CheckInAnswers): Promise<ReflectResult> => {
     if (!profile) return Promise.resolve(pickFallback())
-    return fetchReflection(buildReflectRequest(profile, answers))
+    return fetchReflection(buildReflectRequest(profile, answers, todayKey))
   }
 
   const handleCompleteCheckIn = (answers: CheckInAnswers) => {
@@ -61,8 +69,16 @@ function App() {
       // one record per day — replace today's if it already exists
       checkIns: [...profile.checkIns.filter((c) => c.date !== record.date), record],
     }
-    saveProfile(next)
-    setProfile(next)
+    updateProfile(next)
+  }
+
+  // The check-in is already saved by now; this only adds the reply to it.
+  const handleReply = (aiResponse: string) => {
+    if (!latest.current) return
+    updateProfile({
+      ...latest.current,
+      checkIns: latest.current.checkIns.map((c) => (c.date === todayKey ? { ...c, aiResponse } : c)),
+    })
   }
 
   const todayKey = toDateKey(TODAY)
@@ -113,6 +129,7 @@ function App() {
               grownStage={stageFromStreak(profile.streak + 1)}
               onReflect={handleReflect}
               onComplete={handleCompleteCheckIn}
+              onReply={handleReply}
               onExit={() => setScreen("home")}
             />
           </motion.div>

@@ -6,14 +6,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { GrowthVisual, type GrowthStage } from "@/components/GrowthVisual"
 import { SupportScreen } from "@/components/SupportScreen"
 import { detectCrisis } from "@/lib/safety"
-import type { ReflectResult } from "@/lib/reflect"
+import { isEnough, type ReflectResult } from "@/lib/reflect"
 
 export interface CheckInAnswers {
   didHabit: boolean
   howItWent: string
   reason: string
-  /** the AI friend's reply — only set when the AI really wrote one */
-  aiResponse?: string
 }
 
 interface CheckInScreenProps {
@@ -24,7 +22,10 @@ interface CheckInScreenProps {
   grownStage: GrowthStage
   /** fetches the AI friend's reply; resolves with fallback copy on failure */
   onReflect: (answers: CheckInAnswers) => Promise<ReflectResult>
+  /** saves the check-in; called before the AI is, so nothing can lose it */
   onComplete: (answers: CheckInAnswers) => void
+  /** attaches a reply the AI really wrote to the saved check-in */
+  onReply: (aiResponse: string) => void
   onExit: () => void
 }
 
@@ -46,9 +47,6 @@ function pickLoader(): LoaderVariant {
   if (r < 0.9) return "swirl"
   return "water"
 }
-
-/** Keep the loader on screen long enough to read as a moment, not a flash. */
-const MIN_WAIT_MS = 1800
 
 /** Warm sun-glow behind the plant while it takes the words in. */
 const GLOW_BG = "radial-gradient(closest-side, oklch(0.88 0.08 85 / 0.55), transparent 72%)"
@@ -86,7 +84,10 @@ const NO_COPY: BranchCopy = {
   confirmSub: "Try again tomorrow.",
 }
 
-export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, onComplete, onExit }: CheckInScreenProps) {
+export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit, ...stages }: CheckInScreenProps) {
+  // Saving the check-in updates the streak while this screen is still open, so
+  // keep the stages it started with.
+  const [{ currentStage, grownStage }] = useState(stages)
   const [step, setStep] = useState<Step>(0)
   const [didHabit, setDidHabit] = useState<boolean | null>(null)
   const [howItWent, setHowItWent] = useState("")
@@ -132,18 +133,12 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
     const answers: CheckInAnswers = { didHabit: didHabit ?? false, howItWent, reason }
     setLoader(pickLoader())
     setStep(3)
-    // Fetch the reply (never rejects — falls back to warm copy) while the
-    // thinking animation plays; hold the loader a beat so it never flashes.
-    const dwell = new Promise((r) => setTimeout(r, reduce ? 600 : MIN_WAIT_MS))
-    Promise.all([onReflect(answers), dwell]).then(([result]) => {
+    // onReflect never rejects. It reads the profile as it was before today.
+    const pending = onReflect(answers)
+    onComplete(answers)
+    pending.then((result) => {
       setReply(result)
-      // Persist as soon as the reply exists — the check-in survives even if
-      // the user never taps Continue.
-      onComplete(
-        result.source === "ai" && !result.needsSupport
-          ? { ...answers, aiResponse: result.text }
-          : answers,
-      )
+      if (result.source === "ai" && !result.needsSupport) onReply(result.text)
       setStep(result.needsSupport ? 6 : 4)
     })
   }
@@ -224,65 +219,27 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
         )}
 
         {step === 1 && (
-          <motion.div
+          <Question
             key="q2"
-            variants={variants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="flex flex-1 flex-col justify-center gap-6 py-10"
-          >
-            <h2 className="text-center font-heading text-2xl font-medium text-foreground">
-              {copy.q2Title}
-            </h2>
-            <Textarea
-              autoFocus
-              value={howItWent}
-              onChange={(e) => setHowItWent(e.target.value.slice(0, 160))}
-              placeholder={copy.q2Placeholder}
-              className="min-h-28 resize-none rounded-2xl border-none bg-card px-4 py-3 text-base shadow-sm ring-1 ring-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <Button
-              size="lg"
-              disabled={howItWent.trim().length === 0}
-              onClick={continueToReason}
-              className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              Continue
-            </Button>
-          </motion.div>
+            title={copy.q2Title}
+            placeholder={copy.q2Placeholder}
+            value={howItWent}
+            onChange={setHowItWent}
+            nextLabel="Continue"
+            onNext={continueToReason}
+          />
         )}
 
         {step === 2 && (
-          <motion.div
+          <Question
             key="q3"
-            variants={variants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="flex flex-1 flex-col justify-center gap-6 py-10"
-          >
-            <h2 className="text-center font-heading text-2xl font-medium text-foreground">
-              {copy.q3Title}
-            </h2>
-            <Textarea
-              autoFocus
-              value={reason}
-              onChange={(e) => setReason(e.target.value.slice(0, 160))}
-              placeholder={copy.q3Placeholder}
-              className="min-h-28 resize-none rounded-2xl border-none bg-card px-4 py-3 text-base shadow-sm ring-1 ring-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <Button
-              size="lg"
-              disabled={reason.trim().length === 0}
-              onClick={finish}
-              className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              Finish check-in
-            </Button>
-          </motion.div>
+            title={copy.q3Title}
+            placeholder={copy.q3Placeholder}
+            value={reason}
+            onChange={setReason}
+            nextLabel="Finish check-in"
+            onNext={finish}
+          />
         )}
 
         {/* waiting on the AI — the plant takes in the user's own words */}
@@ -354,7 +311,7 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
 
         {/* someone may be in crisis — no plant, no streak, just help */}
         {step === 6 && (
-          <SupportScreen key="support" message={reply?.text} doneLabel="Back to Home" onDone={onExit} />
+          <SupportScreen key="support" message={reply?.text} sentToAi={reply !== null} doneLabel="Back to Home" onDone={onExit} />
         )}
 
         {step === 5 && (
@@ -389,6 +346,62 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+interface QuestionProps {
+  title: string
+  placeholder: string
+  value: string
+  onChange: (value: string) => void
+  nextLabel: string
+  onNext: () => void
+}
+
+/** One written question. Asks for a short sentence, and says so kindly. */
+function Question({ title, placeholder, value, onChange, nextLabel, onNext }: QuestionProps) {
+  const enough = isEnough(value)
+  const hint = enough
+    ? "That's plenty. Keep going if you want."
+    : value.trim()
+      ? "Just a few more words. Messy is fine."
+      : "One short sentence is all it takes."
+
+  return (
+    <motion.div
+      variants={variants}
+      initial="enter"
+      animate="center"
+      exit="exit"
+      transition={{ duration: 0.25, ease: "easeOut" }}
+      className="flex flex-1 flex-col justify-center gap-6 py-10"
+    >
+      <h2 id="question-title" className="text-center font-heading text-2xl font-medium text-foreground">
+        {title}
+      </h2>
+      <div className="space-y-3">
+        <Textarea
+          autoFocus
+          aria-labelledby="question-title"
+          aria-describedby="question-hint"
+          value={value}
+          onChange={(e) => onChange(e.target.value.slice(0, 160))}
+          placeholder={placeholder}
+          className="min-h-28 resize-none rounded-2xl border-none bg-card px-4 py-3 text-base shadow-sm ring-1 ring-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <p id="question-hint" aria-live="polite" className="text-center text-sm text-muted-foreground">
+          {hint}
+        </p>
+      </div>
+      <Button
+        size="lg"
+        disabled={!enough}
+        onClick={onNext}
+        className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
+      >
+        {nextLabel}
+      </Button>
+    </motion.div>
   )
 }
 

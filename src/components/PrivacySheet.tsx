@@ -12,7 +12,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "What gets sent for a reply",
-    body: "When you finish a check-in, we send your name, habit, why it matters, when you do it, your streak and reflection counts, today's answers and up to 10 past check-ins. That goes through our server to Anthropic, the company behind Claude, the AI that writes your reply. Our server passes it along without saving it.",
+    body: "When you finish a check-in, we send your name, habit, why it matters, when you do it, your streak, reflection and day counts, today's answers and up to 10 past check-ins. That goes through our server to Anthropic, the company behind Claude, the AI that writes your reply. Our server passes it along without saving it. To stop abuse, it also counts how many requests come from each internet address, for up to a day.",
   },
   {
     title: "How long Anthropic keeps it",

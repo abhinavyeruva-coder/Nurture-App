@@ -37,6 +37,11 @@ export function fromDateKey(key: string): Date {
   return new Date(y, m - 1, d, 12)
 }
 
+/** Whole calendar days from one key to another (negative if `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((fromDateKey(to).getTime() - fromDateKey(from).getTime()) / 86_400_000)
+}
+
 const yes = (date: string, howItWent: string, reason: string): CheckInRecord => ({
   date,
   didHabit: true,
