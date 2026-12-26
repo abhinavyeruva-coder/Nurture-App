@@ -8,7 +8,7 @@ import { OnboardingFlow } from "@/components/OnboardingFlow"
 import type { GrowthStage } from "@/components/GrowthVisual"
 import { TODAY, toDateKey, type CheckInRecord } from "@/lib/checkins"
 import { loadProfile, saveProfile, type UserProfile } from "@/lib/profile"
-import { buildReflectRequest, fetchReflection, pickFallback } from "@/lib/reflect"
+import { buildReflectRequest, fetchReflection, pickFallback, type ReflectResult } from "@/lib/reflect"
 
 function stageFromStreak(streak: number): GrowthStage {
   if (streak <= 3) return "seed" // days 1–3
@@ -36,7 +36,7 @@ function App() {
 
   // Ask the AI friend for a reply to today's reflection. Never rejects —
   // fetchReflection retries once, then falls back to warm generic copy.
-  const handleReflect = (answers: CheckInAnswers): Promise<string> => {
+  const handleReflect = (answers: CheckInAnswers): Promise<ReflectResult> => {
     if (!profile) return Promise.resolve(pickFallback())
     return fetchReflection(buildReflectRequest(profile, answers))
   }

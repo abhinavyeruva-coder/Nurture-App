@@ -241,17 +241,21 @@ export function GrowthLogScreen({ goalName, entries, onBack }: GrowthLogScreenPr
                     {selected.howItWent}
                   </p>
                 </div>
-                <div className="h-px bg-border" />
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground/80">
-                    {selected.didHabit
-                      ? "What helped you show up?"
-                      : "What would make tomorrow different?"}
-                  </p>
-                  <p className="mt-1.5 text-[0.95rem] leading-relaxed text-foreground/90">
-                    {selected.reason}
-                  </p>
-                </div>
+                {selected.reason && (
+                  <>
+                    <div className="h-px bg-border" />
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground/80">
+                        {selected.didHabit
+                          ? "What helped you show up?"
+                          : "What would make tomorrow different?"}
+                      </p>
+                      <p className="mt-1.5 text-[0.95rem] leading-relaxed text-foreground/90">
+                        {selected.reason}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               <Button

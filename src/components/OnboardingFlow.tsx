@@ -4,6 +4,9 @@ import { ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { PlantArt } from "@/components/PlantArt"
+import { PrivacySheet } from "@/components/PrivacySheet"
+import { SupportScreen } from "@/components/SupportScreen"
+import { detectCrisis } from "@/lib/safety"
 import { createProfile, type PlantType, type UserProfile } from "@/lib/profile"
 
 interface OnboardingFlowProps {
@@ -40,9 +43,16 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const [why, setWhy] = useState("")
   const [when, setWhen] = useState("")
   const [plant, setPlant] = useState<PlantType | "">("")
+  const [support, setSupport] = useState(false)
 
   const next = () => setStep((s) => Math.min(LAST_STEP, s + 1))
   const back = () => setStep((s) => Math.max(0, s - 1))
+
+  // People can tell us something serious here too, so check before moving on.
+  const nextAfter = (text: string) => {
+    if (detectCrisis(text)) setSupport(true)
+    else next()
+  }
 
   // Per-step validity for the Next button (steps 1–5 take input).
   const stepValid: Record<number, boolean> = {
@@ -60,6 +70,20 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
   const showHeader = step >= 1
   const showDots = step >= 1 && step <= 5
+
+  if (support) {
+    return (
+      <div className={screenRoot}>
+        <SupportScreen
+          doneLabel="Keep setting up"
+          onDone={() => {
+            setSupport(false)
+            next()
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className={screenRoot}>
@@ -113,6 +137,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             <Button size="lg" onClick={next} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
               Get started
             </Button>
+            <PrivacyLink>How your data is handled</PrivacyLink>
           </motion.div>
         )}
 
@@ -153,7 +178,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 className={inputBase + " min-h-20 resize-none py-3"}
               />
             </div>
-            <Button size="lg" disabled={!stepValid[2]} onClick={next} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="lg" disabled={!stepValid[2]} onClick={() => nextAfter(habit)} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
               Next
             </Button>
           </motion.div>
@@ -165,17 +190,18 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             <div className="flex flex-1 flex-col justify-center gap-5">
               <div className="space-y-2 text-center">
                 <h2 className="font-heading text-2xl font-medium text-foreground">Why does this matter to you right now?</h2>
-                <p className="text-sm text-muted-foreground">Be honest. This is just for you.</p>
+                <p className="text-sm text-muted-foreground">Be honest. It helps your AI friend know what you're growing toward.</p>
               </div>
               <Textarea
                 autoFocus
                 value={why}
                 onChange={(e) => setWhy(e.target.value.slice(0, 240))}
-                placeholder="No one's reading this but you."
+                placeholder="Say it the way you'd tell a friend."
                 className={inputBase + " min-h-28 resize-none py-3"}
               />
+              <PrivacyLink>Who sees this?</PrivacyLink>
             </div>
-            <Button size="lg" disabled={!stepValid[3]} onClick={next} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
+            <Button size="lg" disabled={!stepValid[3]} onClick={() => nextAfter(why)} className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90">
               Next
             </Button>
           </motion.div>
@@ -264,6 +290,20 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+/** Quiet text link that opens the Privacy & Data sheet. */
+function PrivacyLink({ children }: { children: string }) {
+  return (
+    <PrivacySheet>
+      <button
+        type="button"
+        className="mx-auto mt-2 flex min-h-11 items-center px-4 text-sm font-medium text-muted-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:text-foreground"
+      >
+        {children}
+      </button>
+    </PrivacySheet>
   )
 }
 

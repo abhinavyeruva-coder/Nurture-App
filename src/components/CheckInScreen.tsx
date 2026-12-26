@@ -4,12 +4,15 @@ import { ArrowLeft, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { GrowthVisual, type GrowthStage } from "@/components/GrowthVisual"
+import { SupportScreen } from "@/components/SupportScreen"
+import { detectCrisis } from "@/lib/safety"
+import type { ReflectResult } from "@/lib/reflect"
 
 export interface CheckInAnswers {
   didHabit: boolean
   howItWent: string
   reason: string
-  /** the AI friend's reply — attached once the reflection call resolves */
+  /** the AI friend's reply — only set when the AI really wrote one */
   aiResponse?: string
 }
 
@@ -20,13 +23,14 @@ interface CheckInScreenProps {
   /** plant's stage after one more day — shown on a "Yes" check-in */
   grownStage: GrowthStage
   /** fetches the AI friend's reply; resolves with fallback copy on failure */
-  onReflect: (answers: CheckInAnswers) => Promise<string>
+  onReflect: (answers: CheckInAnswers) => Promise<ReflectResult>
   onComplete: (answers: CheckInAnswers) => void
   onExit: () => void
 }
 
 // 0-2: questions · 3: waiting on the AI · 4: AI response card · 5: confirmation
-type Step = 0 | 1 | 2 | 3 | 4 | 5
+// 6: support screen — replaces everything after it, so no plant copy follows
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
 const TOTAL_QUESTIONS = 3
 
@@ -87,7 +91,7 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
   const [didHabit, setDidHabit] = useState<boolean | null>(null)
   const [howItWent, setHowItWent] = useState("")
   const [reason, setReason] = useState("")
-  const [aiText, setAiText] = useState("")
+  const [reply, setReply] = useState<ReflectResult | null>(null)
   // which thinking animation plays — picked once, when loading begins
   const [loader, setLoader] = useState<LoaderVariant>("absorb")
   const reduce = useReducedMotion() ?? false
@@ -108,20 +112,39 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
     setStep((s) => (s - 1) as Step)
   }
 
+  // Matched on the device: save the check-in, send nothing, and go straight to
+  // support without playing a loader over those words.
+  const showSupport = () => {
+    onComplete({ didHabit: didHabit ?? false, howItWent, reason })
+    setStep(6)
+  }
+
+  const continueToReason = () => {
+    if (detectCrisis(howItWent)) showSupport()
+    else setStep(2)
+  }
+
   const finish = () => {
+    if (detectCrisis(howItWent, reason)) {
+      showSupport()
+      return
+    }
     const answers: CheckInAnswers = { didHabit: didHabit ?? false, howItWent, reason }
     setLoader(pickLoader())
     setStep(3)
     // Fetch the reply (never rejects — falls back to warm copy) while the
     // thinking animation plays; hold the loader a beat so it never flashes.
     const dwell = new Promise((r) => setTimeout(r, reduce ? 600 : MIN_WAIT_MS))
-    Promise.all([onReflect(answers), dwell]).then(([text]) => {
-      const withAi: CheckInAnswers = { ...answers, aiResponse: text }
-      setAiText(text)
+    Promise.all([onReflect(answers), dwell]).then(([result]) => {
+      setReply(result)
       // Persist as soon as the reply exists — the check-in survives even if
       // the user never taps Continue.
-      onComplete(withAi)
-      setStep(4)
+      onComplete(
+        result.source === "ai" && !result.needsSupport
+          ? { ...answers, aiResponse: result.text }
+          : answers,
+      )
+      setStep(result.needsSupport ? 6 : 4)
     })
   }
 
@@ -223,7 +246,7 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
             <Button
               size="lg"
               disabled={howItWent.trim().length === 0}
-              onClick={() => setStep(2)}
+              onClick={continueToReason}
               className="h-14 w-full rounded-2xl bg-primary text-base font-medium text-primary-foreground hover:bg-primary/90"
             >
               Continue
@@ -304,11 +327,19 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
               }
               className="rounded-3xl bg-card px-6 pb-6 pt-7 shadow-sm ring-1 ring-foreground/[0.06]"
             >
-              <p className="text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground/80">
-                From your plant's corner
-              </p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground">
+                  From your plant's corner
+                </p>
+                {reply?.source === "ai" && (
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[0.7rem] font-medium text-secondary-foreground">
+                    <span aria-hidden>AI</span>
+                    <span className="sr-only">Written by AI</span>
+                  </span>
+                )}
+              </div>
               <p className="mt-3 font-heading text-lg font-medium leading-relaxed text-foreground">
-                {aiText}
+                {reply?.text}
               </p>
               <Button
                 size="lg"
@@ -319,6 +350,11 @@ export function CheckInScreen({ goalName, currentStage, grownStage, onReflect, o
               </Button>
             </motion.div>
           </motion.div>
+        )}
+
+        {/* someone may be in crisis — no plant, no streak, just help */}
+        {step === 6 && (
+          <SupportScreen key="support" message={reply?.text} doneLabel="Back to Home" onDone={onExit} />
         )}
 
         {step === 5 && (

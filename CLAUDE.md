@@ -54,10 +54,23 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 
 **Known divergence from the original spec:** the reflections-driven *vitality* visual (leaf saturation deepening + roots appearing with reflections) lives in the older `GrowthVisual` component, which is now used ONLY in the check-in No-confirmation (the roots-growing animation). The Home plant no longer visually encodes reflections beyond the numeric "Reflections" stat card — it encodes species + streak-stage instead. Re-uniting reflections-vitality with the new per-species art is a future task (would need per-stage vitality variants per species).
 
-## What's coming next (Phase 2 — AI layer, not built yet)
+## AI layer (built)
 
-- Real AI integration in check-ins (using Anthropic API)
-- AI remembers past reflections and gently references them
+- After both answers, `/api/reflect` (Vercel function) asks Claude for a short reply in a close friend's voice, using the profile and the last 10 check-ins. The key is read only from `ANTHROPIC_API_KEY` on the server.
+- `/api` doesn't run in Vite dev, so locally every reply is a fallback line. Test the real voice on a Vercel preview.
+
+## Safety and trust rules (don't weaken these)
+
+- **Crisis check runs on the device first.** `detectCrisis()` in `src/lib/safety.ts` runs before any network call or loader. A match saves the check-in, sends nothing, and opens `SupportScreen` (988, helpline link). No plant, streak or celebration copy may appear on or after it.
+- **The server can also ask for support.** The prompt's SAFETY section outranks Rocky mode. The model starts such replies with `[[support]]`; the API strips it and returns `needsSupport: true`.
+- Matched text is never sent later either: `buildReflectRequest` drops those check-ins from history and blanks a matching habit/why.
+- Rocky mode is only for quitting the habit, never for hopelessness about life or self.
+- `FALLBACK_RESPONSES` must stay kind and true whatever the user wrote: nobody has read it at that point.
+- Real AI replies carry a small "AI" label; fallback lines don't. The AI admits being an AI if sincerely asked.
+- `PrivacySheet` copy is a set of promises. If what we send, or Anthropic's retention, changes, update the copy in the same commit.
+
+## What's coming next
+
 - After 5+ reflections, unlock a "Patterns" view on Home that surfaces insights ("You skip most often on Sundays")
 - AI scores reflection quality (depth, not feelings) — higher quality reflections give more vitality
 
@@ -96,6 +109,11 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 
 - `src/App.tsx` — **profile-driven** top-level router. Loads the `UserProfile` from localStorage on first render; if none → renders `OnboardingFlow`, else routes `home` / `checkin` / `log`. Holds the `intro` flag for the one-time onboarding→Home reveal. `handleCompleteCheckIn` updates streak/longest/reflections + appends to `checkIns[]` and saves. `stageFromStreak()` maps streak → growth stage. All screens crossfade in one `AnimatePresence` so onboarding → Home is continuous.
 - `src/lib/profile.ts` — `UserProfile` type + `PlantType`, and `loadProfile` / `saveProfile` / `createProfile`. localStorage key is **`nurture_user`** (JSON). `loadProfile` validates shape and returns null on missing/corrupt.
+- `src/lib/safety.ts` — `detectCrisis()`, the on-device crisis phrase list. No regex lookbehind (breaks older iOS Safari).
+- `src/components/SupportScreen.tsx` — crisis support screen, used by check-in and onboarding.
+- `src/components/PrivacySheet.tsx` — Privacy & Data sheet (Radix Dialog). Opened from Home's shield button, onboarding's welcome screen and the "why" step.
+- `src/lib/reflect.ts` — builds the AI request, calls `/api/reflect`, returns a `ReflectResult` (`text`, `needsSupport`, `source`). Shared with `api/reflect.ts`, so it must use relative imports.
+- `tests/` — `npm test` (Node's built-in runner; Anthropic is mocked). Add a case to `safety.test.ts` whenever the phrase list changes.
 - `src/components/OnboardingFlow.tsx` — the 7-step flow (slide/spring transitions, progress dots for steps 2–6, per-step validation). Contains `PlantingMoment` (Screen 7): seed drops with a spring + buries (soft easeOut), then the personalized message + "Start growing".
 - `src/components/AppFrame.tsx` — the single mobile shell (≤420px, centered, ambient blobs). Does NOT handle safe-area padding (see gotcha below).
 - `src/components/HomeScreen.tsx` — header, plant card (`PlantVisual`, stage label + progress), 3 stat cards (Streak / Reflections / Longest), log link, check-in CTA. New users (streak 0) get "Seed — Day 1 of your journey" + 0% bar; ≥1 uses normal stage logic + `stageProgress`. The `reveal()` helper drives the spring-staggered onboarding entrance.

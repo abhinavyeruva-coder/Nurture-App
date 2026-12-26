@@ -1,11 +1,12 @@
 import { useEffect } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Flame, Leaf, Droplet, Sprout, AlertTriangle, ChevronRight } from "lucide-react"
+import { Flame, Leaf, Droplet, Sprout, AlertTriangle, ChevronRight, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { PlantVisual } from "@/components/PlantVisual"
+import { PrivacySheet } from "@/components/PrivacySheet"
 import { type GrowthStage } from "@/components/GrowthVisual"
 import type { PlantType } from "@/lib/profile"
 
@@ -109,9 +110,15 @@ export function HomeScreen({
             <p className="text-sm text-muted-foreground">Welcome back,</p>
             <h1 className="font-heading text-2xl font-medium text-foreground">{userName}</h1>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary">
-            <Leaf className="h-5 w-5" />
-          </div>
+          <PrivacySheet>
+            <button
+              type="button"
+              aria-label="Privacy and data"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary transition-transform active:scale-95"
+            >
+              <ShieldCheck className="h-5 w-5" />
+            </button>
+          </PrivacySheet>
         </motion.header>
 
         {/* grace period / wilting notice */}

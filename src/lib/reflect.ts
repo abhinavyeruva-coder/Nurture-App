@@ -5,6 +5,7 @@
 // this file and Vercel's esbuild doesn't resolve the Vite alias.
 import type { CheckInRecord } from "./checkins"
 import type { UserProfile } from "./profile"
+import { detectCrisis } from "./safety"
 
 /** One past check-in, trimmed to what the AI needs. */
 export interface ReflectHistoryEntry {
@@ -33,17 +34,37 @@ export interface ReflectRequest {
 
 export interface ReflectResponse {
   response: string
+  /** the model judged this check-in serious enough to show support options */
+  needsSupport: boolean
 }
 
-/** Warm generic fallbacks when the API is unreachable (after one retry). */
+/** What the check-in flow renders: the reply plus where it came from. */
+export interface ReflectResult {
+  text: string
+  needsSupport: boolean
+  /** "fallback" replies are canned, so they must not carry the AI label */
+  source: "ai" | "fallback"
+}
+
+/**
+ * Generic lines for when the API is unreachable. Nobody has read the check-in
+ * at this point, so these must stay kind and true no matter what it says: no
+ * celebrating, and no pretending to have read it.
+ */
 export const FALLBACK_RESPONSES = [
-  "Thanks for showing up today. That matters more than you know.",
-  "Logged. Honest check-ins like this are what deep roots are made of.",
-  "That counts. Small and real beats big and perfect, every time.",
+  "Saved. Thanks for being honest about today.",
+  "Today's written down. I'm glad you checked in.",
+  "Got it, today's safe in your log. Thanks for being real.",
 ]
 
-export function pickFallback(): string {
-  return FALLBACK_RESPONSES[Math.floor(Math.random() * FALLBACK_RESPONSES.length)]
+export function pickFallback(): ReflectResult {
+  const text = FALLBACK_RESPONSES[Math.floor(Math.random() * FALLBACK_RESPONSES.length)]
+  return { text, needsSupport: false, source: "fallback" }
+}
+
+/** Crisis language never leaves the device, including what onboarding saved. */
+function keepPrivate(text: string): string {
+  return detectCrisis(text) ? "" : text
 }
 
 /** Assemble the AI context from the saved profile + today's (unsaved) answers. */
@@ -51,7 +72,8 @@ export function buildReflectRequest(
   profile: UserProfile,
   today: { didHabit: boolean; howItWent: string; reason: string },
 ): ReflectRequest {
-  const history = [...profile.checkIns]
+  const history = profile.checkIns
+    .filter((c) => !detectCrisis(c.howItWent, c.reason))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-10)
     .map((c: CheckInRecord) => ({
@@ -63,8 +85,8 @@ export function buildReflectRequest(
 
   return {
     name: profile.name,
-    habit: profile.habit,
-    whyItMatters: profile.whyItMatters,
+    habit: keepPrivate(profile.habit),
+    whyItMatters: keepPrivate(profile.whyItMatters),
     when: profile.when,
     streak: profile.streak,
     reflections: profile.reflections,
@@ -82,7 +104,7 @@ export function buildReflectRequest(
  * with a warm fallback message. Never throws — the check-in flow must always
  * reach the response card.
  */
-export async function fetchReflection(req: ReflectRequest): Promise<string> {
+export async function fetchReflection(req: ReflectRequest): Promise<ReflectResult> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await fetch("/api/reflect", {
@@ -91,9 +113,9 @@ export async function fetchReflection(req: ReflectRequest): Promise<string> {
         body: JSON.stringify(req),
       })
       if (!res.ok) throw new Error(`reflect api ${res.status}`)
-      const data = (await res.json()) as ReflectResponse
+      const data = (await res.json()) as Partial<ReflectResponse>
       const text = typeof data.response === "string" ? data.response.trim() : ""
-      if (text) return text
+      if (text) return { text, needsSupport: data.needsSupport === true, source: "ai" }
       throw new Error("empty reflect response")
     } catch {
       // first failure: retry silently; second: fall through to fallback
