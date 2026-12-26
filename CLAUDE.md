@@ -27,18 +27,21 @@ This is NOT just a streak app. It's a self-awareness tool disguised as a habit a
 ## Screens built so far
 
 - **Onboarding (first run)** — 7-step flow shown when there's no saved profile: (1) Welcome, (2) Name, (3) Habit, (4) Why it matters, (5) When (Morning/Afternoon/Evening/Anytime chips), (6) Choose your plant (Succulent / Flower / Herb / Sapling, mature-form picker), (7) The planting moment (seed drops + buries, then "Your journey to {habit} starts now, {name}."). Progress dots count steps 2–6. On finish it saves a `UserProfile` to localStorage and springs into Home (continuous reveal — see below).
-- **Home screen** — Welcome header (`Welcome back, {name}`), plant card showing the user's chosen plant species at its current growth stage + stage label ("Sapling — 5 days until Budding", or "Seed — Day 1 of your journey" for a new user), stage-progress bar, 3 stat cards (Streak / Reflections / Longest), link to Growth Log, check-in CTA (persists "Checked in ✓" when today is already logged).
+- **Home screen** — Welcome header (`Welcome back, {name}`), a kind notice after missed days, plant card showing the user's chosen plant species at its current growth stage + stage label ("Sapling — 5 days until Budding", or "Seed — Day 1 of your journey" for a new user, "Budding — resting" while dormant), stage-progress bar, 3 stat cards (Streak / Reflections / Longest), link to Growth Log, check-in CTA (persists "Checked in ✓" when today is already logged).
 - **Daily Check-in** — Branches based on Yes/No answer, one question per screen, soft transitions
   - Yes flow: "How did it feel?" / "What helped you show up today?"
   - No flow: "What got in the way?" / "What would make tomorrow different?"
   - Yes confirmation: "Your plant has been watered. See you tomorrow."
-  - No confirmation: "Honesty is its own kind of growth." (plays a roots-growing animation via `GrowthVisual`)
+  - No confirmation: "Honesty is its own kind of growth."
+  - The loader and confirmation show the user's own plant (`PlantVisual`); the roots draw in on the confirmation
   - Yes increments streak. No does NOT increment streak. Both count toward Reflections counter if user wrote a response. Every check-in is saved to the profile's `checkIns[]` in localStorage.
 - **Growth Log** — Monthly calendar view (driven by the profile's real `checkIns`) with green dots for Yes days, soft red for No days, neutral for empty. Today has a subtle ring. Tapping a checked-in day opens a detail view with both reflections. Legend: green = "Showed up", red = "Reflected".
 
 ## The plant system
 
-Plant STAGE is driven by streak (`stageFromStreak` in `App.tsx`):
+**`growthOn(checkIns, today)` in `src/lib/growth.ts` is the only source of truth.** Streak, longest, reflections, stage, grace and dormancy are all worked out from `checkIns` each time; none of them is stored. Change the rules there and in `tests/growth.test.ts`.
+
+STAGE comes from **growth days** (every day they've shown up, which never goes down), not from the current streak:
 
 - Seed: Days 0-3
 - Sprout: Days 4-7
@@ -46,13 +49,20 @@ Plant STAGE is driven by streak (`stageFromStreak` in `App.tsx`):
 - Budding: Days 15-30
 - Flowering: Day 31+
 
+Missed days (decided by the founder, don't soften or harden):
+
+- 1 missed day is a grace day: the streak holds if they check in the next day.
+- "No" check-ins hold the streak. They never add to it.
+- 2+ missed days: streak goes to 0 and the plant goes **dormant** (droopy, muted colors, a few fallen leaves). It keeps its stage and roots, and never goes back to a seed.
+- Showing up 2 days in a row wakes it. There's no grace day while dormant; a No in between is fine.
+
+Reflections are the second axis, on the same plant: leaf greens deepen up to 15 reflections, and roots grow at 1 / 3 / 7 / 15 in the pot's cutaway front. Home explains it in one line: "Showing up grows it. Reflecting roots it."
+
 The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `sapling`), stored in the profile. The Home plant card renders that species at its current stage via `PlantVisual` → `PlantArt`. **All 5 stages of all 4 species now have premium, hand-built SVG art** (gradients, soft drop shadows, warm sun glow, grounding shadow, gradient pot). Each species keeps its identity at every stage (e.g. succulent = low rosette, sapling = woody tree with a canopy).
 
 - **Seed stage is shared across all species** — a soft brown seed mostly buried in dark soil, only the top peeking out. No green. The chosen species only appears from Sprout stage onward (this makes Day 4 an earned moment).
 - Stage changes animate part-by-part with spring physics (`stiffness 80, damping 14`): stem/trunk first, then leaves unfurl staggered, then bud/flower/accent. The sun glow pulses +25% once on any stage change (and once on the onboarding reveal).
 - `prefers-reduced-motion` skips all springs/pulses and renders final states.
-
-**Known divergence from the original spec:** the reflections-driven *vitality* visual (leaf saturation deepening + roots appearing with reflections) lives in the older `GrowthVisual` component, which is now used ONLY in the check-in No-confirmation (the roots-growing animation). The Home plant no longer visually encodes reflections beyond the numeric "Reflections" stat card — it encodes species + streak-stage instead. Re-uniting reflections-vitality with the new per-species art is a future task (would need per-stage vitality variants per species).
 
 ## AI layer (built)
 
@@ -87,7 +97,6 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - User **accounts + cloud** storage — currently persisted to `localStorage` (single browser, single user; survives refresh but not device changes / clearing storage). Real accounts + sync still to do.
 - Push notifications / daily reminders
 - Monetization (TBD — likely tied to AI insight depth, premium reflection features, plant cosmetics)
-- Reunite reflections-driven vitality with the new per-species stage art (see plant-system divergence note)
 - Extend premium per-stage art beyond the 4 species if more living things are added
 
 ## Tech stack
@@ -114,7 +123,7 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 
 ## Code map (where things live)
 
-- `src/App.tsx` — **profile-driven** top-level router. Loads the `UserProfile` from localStorage on first render; if none → renders `OnboardingFlow`, else routes `home` / `checkin` / `log`. Holds the `intro` flag for the one-time onboarding→Home reveal. `handleCompleteCheckIn` updates streak/longest/reflections + appends to `checkIns[]` and saves. `stageFromStreak()` maps streak → growth stage. All screens crossfade in one `AnimatePresence` so onboarding → Home is continuous.
+- `src/App.tsx` — **profile-driven** top-level router. Loads the `UserProfile` from localStorage on first render; if none → renders `OnboardingFlow`, else routes `home` / `checkin` / `log`. Holds the `intro` flag for the one-time onboarding→Home reveal. `handleCompleteCheckIn` saves one record per day to `checkIns[]`; everything else comes from `growthOn()`. A check-in belongs to the day it was opened, even if it runs past midnight. All screens crossfade in one `AnimatePresence` so onboarding → Home is continuous.
 - `src/lib/profile.ts` — `UserProfile` type + `PlantType`, and `loadProfile` / `saveProfile` / `createProfile`. localStorage key is **`nurture_user`** (JSON). `loadProfile` validates shape and returns null on missing/corrupt.
 - `src/lib/safety.ts` — `detectCrisis()`, the on-device crisis phrase list. No regex lookbehind (breaks older iOS Safari).
 - `src/components/SupportScreen.tsx` — crisis support screen, used by check-in and onboarding.
@@ -123,13 +132,13 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `tests/` — `npm test` (Node's built-in runner; Anthropic is mocked). Add a case to `safety.test.ts` whenever the phrase list changes.
 - `src/components/OnboardingFlow.tsx` — the 7-step flow (slide/spring transitions, progress dots for steps 2–6, per-step validation). Contains `PlantingMoment` (Screen 7): seed drops with a spring + buries (soft easeOut), then the personalized message + "Start growing".
 - `src/components/AppFrame.tsx` — the single mobile shell (≤420px, centered, ambient blobs). Does NOT handle safe-area padding (see gotcha below).
-- `src/components/HomeScreen.tsx` — header, plant card (`PlantVisual`, stage label + progress), 3 stat cards (Streak / Reflections / Longest), log link, check-in CTA. New users (streak 0) get "Seed — Day 1 of your journey" + 0% bar; ≥1 uses normal stage logic + `stageProgress`. The `reveal()` helper drives the spring-staggered onboarding entrance.
-- `src/components/PlantVisual.tsx` — the Home plant renderer. Routes `type` + `stage` to the premium scene, swaps only the plant on stage change (pot/glow stay put), and drives the sun-glow pulse (on stage change + once on the onboarding reveal). Takes `animateIn` (reveal) + `reducedMotion`.
-- `src/components/PlantArt.tsx` — **the premium illustration system.** Shared `PlantDefs` (all gradients + soft-shadow filters), `PremiumPot`, `GroundShadow`, `PLANT_GLOW`. Shared `SeedStage` (buried seed). Per-species stage bodies (`FlowerStage` / `SucculentStage` / `HerbStage` / `TreeStage`) built from shared `Stem`/`Leaf`/`Pop` spring helpers. `PlantStageBody` routes type+stage; `PlantScene` composes a full static scene (used by the picker); `PlantArt` is the picker cell (renders each species at flowering). Shared viewBox `0 0 64 66`, oklch palette.
-- `src/components/CheckInScreen.tsx` — the Yes/No branching check-in. `YES_COPY` / `NO_COPY` objects hold all per-branch question + confirmation copy. Uses `GrowthVisual` for the confirmation plant (+ roots animation on No).
+- `src/components/HomeScreen.tsx` — header, missed-day notice, plant card (label + progress), 3 stat cards (Streak / Reflections / Longest), log link, check-in CTA. Takes one `growth` object. The `reveal()` helper drives the spring-staggered onboarding entrance.
+- `src/components/PlantVisual.tsx` — the user's plant on Home and in check-in. Takes `type` + `growth`, swaps only the plant when the stage or dormancy changes, pulses the glow, and describes the picture for screen readers. `growRoots` draws the roots in.
+- `src/components/PlantArt.tsx` — **the premium illustration system.** Shared `PlantDefs` (gradients + soft-shadow filters; takes `reflections` and `dormant` to set the colors), `PremiumPot` (cutaway front with the roots), `GroundShadow`, `PLANT_GLOW`. Shared `SeedStage` (buried seed). Per-species stage bodies (`FlowerStage` / `SucculentStage` / `HerbStage` / `TreeStage`) built from shared `Stem`/`Leaf`/`Pop` spring helpers. `PlantStageBody` routes type+stage+dormant; droop is handled by `Leaf`, `Canopy` and `HangingFlower` through the `Dormant` context. `PlantArt` is the picker cell (fully grown, full roots). Shared viewBox `0 0 64 66`, oklch palette.
+- `src/components/CheckInScreen.tsx` — the Yes/No branching check-in. `YES_COPY` / `NO_COPY` hold the per-branch copy. Remembers the plant as it was `before`, to tell whether the check-in woke it.
 - `src/components/GrowthLogScreen.tsx` — monthly calendar + day-detail view; reads the profile's real `checkIns`.
-- `src/components/GrowthVisual.tsx` — the OLDER SVG plant (viewBox 240×250), now used ONLY in the check-in confirmation. Props: `stage`, `reflections` (leaf richness + root depth), `animateRoots` (roots growing on the No confirmation), `wilting`. This is where reflections-vitality still lives (see plant-system divergence note).
-- `src/lib/checkins.ts` — `CheckInRecord` type, date helpers (`toDateKey` / `fromDateKey`), and `TODAY` (now the real `new Date()`). `MOCK_CHECKINS` (a sample June 2026 month) is retained for demos but no longer wired into the app.
+- `src/lib/growth.ts` — the growth rules (see The plant system). `src/lib/useToday.ts` keeps "today" current when the app stays open overnight.
+- `src/lib/checkins.ts` — `CheckInRecord` type and date helpers (`toDateKey` / `fromDateKey` / `daysBetween`). There is no `TODAY` constant; use `useToday()`. `MOCK_CHECKINS` is sample data for demos and isn't wired in.
 
 ## Implementation notes & gotchas (read before touching layout)
 
@@ -141,7 +150,7 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - **Premium plant art (`PlantArt.tsx`) — all species share the same pot, soil, sun glow, grounding shadow, and shadow filters.** Only the plant on top differs. Never give one species a different pot. Seed stage is shared and identical across species. Add new stage art via the `Stem`/`Leaf`/`Pop` helpers so entrances stay consistent (spring `stiffness 80, damping 14`, staggered stem → leaves → accent).
 - SVG filter `flood-color` uses hex (feDropShadow); gradient stops use oklch. SVG shape-scale animations use `transformBox: "fill-box"` + `transformOrigin` so parts grow from their base.
 - Onboarding → Home is ONE continuous moment: the planting seed and the Home seed match (both buried), the reveal springs the card in with a slight overshoot, staggers the rest, and pulses the glow once. All motion is gated behind `prefers-reduced-motion`.
-- `motion/react` is the import (not `framer-motion`). `GrowthVisual` roots still "grow" via SVG `pathLength` animation.
+- `motion/react` is the import (not `framer-motion`). Roots "grow" via SVG `pathLength`.
 
 ## Build / deploy
 

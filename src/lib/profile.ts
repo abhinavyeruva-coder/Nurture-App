@@ -12,9 +12,7 @@ export interface UserProfile {
   when: string
   plant: PlantType
   onboardedAt: string
-  streak: number
-  reflections: number
-  longestStreak: number
+  /** everything about the plant is worked out from these — see growth.ts */
   checkIns: CheckInRecord[]
 }
 
@@ -53,7 +51,7 @@ export function saveProfile(profile: UserProfile): void {
   }
 }
 
-/** Build a fresh profile from onboarding answers (streak/reflections start at 0). */
+/** Build a fresh profile from onboarding answers with no check-ins yet. */
 export function createProfile(data: OnboardingData): UserProfile {
   return {
     name: data.name.trim(),
@@ -62,9 +60,6 @@ export function createProfile(data: OnboardingData): UserProfile {
     when: data.when,
     plant: data.plant,
     onboardedAt: new Date().toISOString(),
-    streak: 0,
-    reflections: 0,
-    longestStreak: 0,
     checkIns: [],
   }
 }

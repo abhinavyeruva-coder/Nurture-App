@@ -55,9 +55,6 @@ const profile: UserProfile = {
   when: "Evening",
   plant: "flower",
   onboardedAt: new Date(2026, 5, 1, 12).toISOString(),
-  streak: 2,
-  reflections: 2,
-  longestStreak: 2,
   checkIns: [
     { date: "2026-06-01", didHabit: true, howItWent: "Felt calm", reason: "Tea" },
     { date: "2026-06-02", didHabit: false, howItWent: "i want to die", reason: "" },

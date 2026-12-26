@@ -4,7 +4,6 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   type CheckInRecord,
-  TODAY,
   toDateKey,
   fromDateKey,
 } from "@/lib/checkins"
@@ -12,6 +11,8 @@ import {
 interface GrowthLogScreenProps {
   goalName: string
   entries: CheckInRecord[]
+  /** today's date key */
+  today: string
   onBack: () => void
 }
 
@@ -22,8 +23,6 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ]
 
-const TODAY_KEY = toDateKey(TODAY)
-
 function formatLongDate(key: string): string {
   return fromDateKey(key).toLocaleDateString(undefined, {
     weekday: "long",
@@ -32,9 +31,12 @@ function formatLongDate(key: string): string {
   })
 }
 
-export function GrowthLogScreen({ goalName, entries, onBack }: GrowthLogScreenProps) {
+export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogScreenProps) {
   // First day of the month currently in view; starts on the month containing today.
-  const [viewMonth, setViewMonth] = useState(() => new Date(TODAY.getFullYear(), TODAY.getMonth(), 1))
+  const [viewMonth, setViewMonth] = useState(() => {
+    const now = fromDateKey(today)
+    return new Date(now.getFullYear(), now.getMonth(), 1)
+  })
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
   const byDate = useMemo(() => {
@@ -128,7 +130,7 @@ export function GrowthLogScreen({ goalName, entries, onBack }: GrowthLogScreenPr
 
             const key = toDateKey(new Date(year, month, day))
             const rec = byDate.get(key)
-            const isToday = key === TODAY_KEY
+            const isToday = key === today
 
             const base =
               "relative flex aspect-square items-center justify-center rounded-xl text-sm transition-colors"

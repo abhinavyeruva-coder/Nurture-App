@@ -1,25 +1,22 @@
 import { useEffect } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Flame, Leaf, Droplet, Sprout, AlertTriangle, ChevronRight, ShieldCheck } from "lucide-react"
+import { Flame, Leaf, Droplet, Sprout, Moon, ChevronRight, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { PlantVisual } from "@/components/PlantVisual"
 import { PrivacySheet } from "@/components/PrivacySheet"
-import { type GrowthStage } from "@/components/GrowthVisual"
+import { REVIVE_DAYS, type Growth, type GrowthStage } from "@/lib/growth"
 import type { PlantType } from "@/lib/profile"
 
 export interface HomeScreenProps {
   userName?: string
   goalName: string
   plantType: PlantType
-  streak: number
-  longestStreak: number
-  reflections: number
-  stage: GrowthStage
-  isWilting: boolean
-  inGracePeriod: boolean
+  growth: Growth
+  /** 1 on the day they onboarded */
+  journeyDay: number
   checkedInToday: boolean
   onCheckIn: () => void
   onViewLog: () => void
@@ -29,7 +26,7 @@ export interface HomeScreenProps {
   onIntroComplete?: () => void
 }
 
-/** Each stage's display name, the streak day it begins, and where the next starts. */
+/** Each stage's display name, the growth day it begins, and where the next starts. */
 const STAGE_META: Record<GrowthStage, { label: string; start: number; next?: { label: string; at: number } }> = {
   seed: { label: "Seed", start: 1, next: { label: "Sprout", at: 4 } },
   sprout: { label: "Sprout", start: 4, next: { label: "Sapling", at: 8 } },
@@ -38,43 +35,48 @@ const STAGE_META: Record<GrowthStage, { label: string; start: number; next?: { l
   flowering: { label: "Flowering", start: 31 },
 }
 
+const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`
+
 /** e.g. "Sapling — 6 days until Budding"; just "Flowering" at the final stage. */
-function stageLabel(stage: GrowthStage, streak: number): string {
-  const meta = STAGE_META[stage]
-  if (!meta.next) return meta.label
-  const days = Math.max(1, meta.next.at - streak)
-  return `${meta.label} — ${days} day${days === 1 ? "" : "s"} until ${meta.next.label}`
+function stageLabel({ stage, growthDays, dormant }: Growth, journeyDay: number): string {
+  const { label, next } = STAGE_META[stage]
+  if (dormant) return `${label} — resting`
+  if (growthDays === 0) return `Seed — Day ${journeyDay} of your journey`
+  return next ? `${label} — ${days(next.at - growthDays)} until ${next.label}` : label
 }
 
-/** Progress (0–100) through the current stage toward the next, by streak. */
-function stageProgress(stage: GrowthStage, streak: number): number {
-  const meta = STAGE_META[stage]
-  if (!meta.next) return 100
-  const pct = ((streak - meta.start) / (meta.next.at - meta.start)) * 100
-  return Math.round(Math.min(100, Math.max(0, pct)))
+/** Progress (0–100) toward the next stage, or toward waking up while dormant. */
+function progressPercent({ stage, growthDays, streak, dormant }: Growth): number {
+  if (dormant) return Math.round((streak / REVIVE_DAYS) * 100)
+  const { start, next } = STAGE_META[stage]
+  if (!next) return 100
+  return Math.round(Math.max(0, ((growthDays - start) / (next.at - start)) * 100))
+}
+
+/** A kind heads-up after missed days. Never blames, and says what to do next. */
+function missedDayNotice({ dormant, grace, streak }: Growth): string | null {
+  if (grace) return "You missed yesterday, and that's okay. Check in today and your streak stays safe."
+  if (!dormant) return null
+  return streak > 0
+    ? "Your plant is starting to stir. Show up one more day in a row and it wakes up."
+    : "Your plant is resting, and its roots are still strong. Show up 2 days in a row to wake it up."
 }
 
 export function HomeScreen({
   userName = "Avery",
   goalName,
   plantType,
-  streak,
-  longestStreak,
-  reflections,
-  stage,
-  isWilting,
-  inGracePeriod,
+  growth,
+  journeyDay,
   checkedInToday,
   onCheckIn,
   onViewLog,
   intro = false,
   onIntroComplete,
 }: HomeScreenProps) {
-  // Brand-new users (streak 0) get a welcoming "Day 1" label + empty bar;
-  // once they've checked in once, the normal stage logic takes over.
-  const isNewUser = streak === 0
-  const cardLabel = isNewUser ? "Seed — Day 1 of your journey" : stageLabel(stage, streak)
-  const progress = isNewUser ? 0 : stageProgress(stage, streak)
+  const { streak, longestStreak, reflections } = growth
+  const progress = progressPercent(growth)
+  const notice = missedDayNotice(growth)
 
   const reduce = useReducedMotion() ?? false
   const revealing = intro && !reduce
@@ -121,22 +123,10 @@ export function HomeScreen({
           </PrivacySheet>
         </motion.header>
 
-        {/* grace period / wilting notice */}
-        {(inGracePeriod || isWilting) && (
-          <div
-            className={
-              "mt-5 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm " +
-              (isWilting
-                ? "bg-[var(--clay)]/12 text-[oklch(0.42_0.1_45)]"
-                : "bg-[var(--accent)]/15 text-[oklch(0.4_0.08_60)]")
-            }
-          >
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>
-              {isWilting
-                ? "Your growth has taken some damage. A check-in today will help it recover."
-                : "You missed yesterday — today's your grace day. Check in to keep your streak safe."}
-            </span>
+        {notice && (
+          <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-[var(--accent)]/15 px-4 py-3 text-sm leading-relaxed text-[oklch(0.36_0.07_60)]">
+            <Moon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <p>{notice}</p>
           </div>
         )}
 
@@ -152,14 +142,14 @@ export function HomeScreen({
                 variant="outline"
                 className="shrink-0 whitespace-nowrap rounded-full border-none bg-transparent px-0 text-[0.7rem] font-medium text-muted-foreground"
               >
-                {cardLabel}
+                {stageLabel(growth, journeyDay)}
               </Badge>
             </div>
 
             <div className="h-56 w-56">
               <PlantVisual
                 type={plantType}
-                stage={stage}
+                growth={growth}
                 animateIn={revealing}
                 reducedMotion={reduce}
                 className="h-full w-full"
@@ -173,6 +163,9 @@ export function HomeScreen({
                 {progress}%
               </span>
             </div>
+            <p className="pb-1 pt-1 text-center text-sm text-muted-foreground">
+              Showing up grows it. Reflecting roots it.
+            </p>
           </CardContent>
         </Card>
         </motion.div>
@@ -186,7 +179,7 @@ export function HomeScreen({
                 <span className="text-[0.7rem] font-medium">Streak</span>
               </div>
               <p className="font-heading text-2xl font-medium text-foreground">
-                {streak} <span className="text-xs font-sans font-normal text-muted-foreground">day{streak === 1 ? "" : "s"}</span>
+                {streak} <span className="text-xs font-sans font-normal text-muted-foreground">{streak === 1 ? "day" : "days"}</span>
               </p>
             </CardContent>
           </Card>
@@ -208,7 +201,7 @@ export function HomeScreen({
                 <span className="text-[0.7rem] font-medium">Longest</span>
               </div>
               <p className="font-heading text-2xl font-medium text-foreground">
-                {longestStreak} <span className="text-xs font-sans font-normal text-muted-foreground">days</span>
+                {longestStreak} <span className="text-xs font-sans font-normal text-muted-foreground">{longestStreak === 1 ? "day" : "days"}</span>
               </p>
             </CardContent>
           </Card>

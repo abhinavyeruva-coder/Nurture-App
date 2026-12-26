@@ -1,11 +1,13 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ArrowLeft, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { GrowthVisual, type GrowthStage } from "@/components/GrowthVisual"
+import { PlantVisual } from "@/components/PlantVisual"
 import { SupportScreen } from "@/components/SupportScreen"
 import { detectCrisis } from "@/lib/safety"
+import type { Growth } from "@/lib/growth"
+import type { PlantType } from "@/lib/profile"
 import { isEnough, type ReflectResult } from "@/lib/reflect"
 
 export interface CheckInAnswers {
@@ -16,10 +18,9 @@ export interface CheckInAnswers {
 
 interface CheckInScreenProps {
   goalName: string
-  /** plant's current stage — shown on a "No" reflection (no growth) */
-  currentStage: GrowthStage
-  /** plant's stage after one more day — shown on a "Yes" check-in */
-  grownStage: GrowthStage
+  plantType: PlantType
+  /** the plant as of now; updates while this is open, once the check-in saves */
+  growth: Growth
   /** fetches the AI friend's reply; resolves with fallback copy on failure */
   onReflect: (answers: CheckInAnswers) => Promise<ReflectResult>
   /** saves the check-in; called before the AI is, so nothing can lose it */
@@ -84,10 +85,10 @@ const NO_COPY: BranchCopy = {
   confirmSub: "Try again tomorrow.",
 }
 
-export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit, ...stages }: CheckInScreenProps) {
-  // Saving the check-in updates the streak while this screen is still open, so
-  // keep the stages it started with.
-  const [{ currentStage, grownStage }] = useState(stages)
+export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit, plantType, growth }: CheckInScreenProps) {
+  // The plant before this check-in, to tell what the check-in changed.
+  const [before] = useState(growth)
+  const plant = <PlantVisual type={plantType} growth={before} reducedMotion className="h-full w-full" />
   const [step, setStep] = useState<Step>(0)
   const [didHabit, setDidHabit] = useState<boolean | null>(null)
   const [howItWent, setHowItWent] = useState("")
@@ -100,6 +101,8 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
   // Branch question + confirmation copy on the first answer. Defaults to YES
   // copy while didHabit is null (step 0), but is never read there.
   const copy = didHabit === false ? NO_COPY : YES_COPY
+
+  const wokeUp = before.dormant && !growth.dormant
 
   // The meatier of the two answers — this is what the thinking animations feed
   // to the plant, so the wait feels like it's about THEIR words.
@@ -253,11 +256,11 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             className="flex flex-1 flex-col items-center justify-center py-10"
           >
             {reduce ? (
-              <StaticThinking text={substantial} stage={currentStage} />
+              <StaticThinking text={substantial} plant={plant} />
             ) : loader === "absorb" ? (
-              <AbsorbLoader text={substantial} stage={currentStage} />
+              <AbsorbLoader text={substantial} plant={plant} />
             ) : loader === "swirl" ? (
-              <SwirlLoader text={substantial} stage={currentStage} />
+              <SwirlLoader text={substantial} plant={plant} />
             ) : (
               <WaterDropLoader />
             )}
@@ -323,17 +326,24 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center"
           >
             <div className="h-44 w-44">
-              <GrowthVisual
-                stage={didHabit ? grownStage : currentStage}
-                animateRoots={!didHabit}
+              <PlantVisual
+                type={plantType}
+                growth={growth}
+                animateIn={growth.stage !== before.stage || wokeUp}
+                growRoots
+                reducedMotion={reduce}
                 className="h-full w-full"
               />
             </div>
             <h2 className="max-w-xs font-heading text-2xl font-medium text-foreground">
-              {copy.confirmTitle}
+              {wokeUp ? "Your plant is awake again." : copy.confirmTitle}
             </h2>
             <p className="max-w-xs text-sm text-muted-foreground">
-              {copy.confirmSub}
+              {wokeUp
+                ? "Two days in a row did it. See you tomorrow."
+                : didHabit && growth.dormant
+                  ? "It's starting to stir. One more day in a row wakes it up."
+                  : copy.confirmSub}
             </p>
             <Button
               size="lg"
@@ -410,7 +420,7 @@ function Question({ title, placeholder, value, onChange, nextLabel, onNext }: Qu
  * down into the soil while the sun glow pulses: the plant drinking in what
  * they said. Loops until the reply arrives.
  */
-function AbsorbLoader({ text, stage }: { text: string; stage: GrowthStage }) {
+function AbsorbLoader({ text, plant }: { text: string; plant: ReactNode }) {
   const CYCLE = 4.2
   return (
     <div
@@ -427,7 +437,7 @@ function AbsorbLoader({ text, stage }: { text: string; stage: GrowthStage }) {
         transition={{ duration: CYCLE, times: [0, 0.45, 0.72, 1], repeat: Infinity, ease: "easeInOut" }}
       />
       <div className="h-40 w-40">
-        <GrowthVisual stage={stage} className="h-full w-full" />
+        {plant}
       </div>
       {/* their words: appear, settle, then sink into the soil */}
       <motion.p
@@ -446,7 +456,7 @@ function AbsorbLoader({ text, stage }: { text: string; stage: GrowthStage }) {
  * "Swirl" — fragments of the user's reflection drift around the plant, then
  * get pulled into the pot one by one. Loops until the reply arrives.
  */
-function SwirlLoader({ text, stage }: { text: string; stage: GrowthStage }) {
+function SwirlLoader({ text, plant }: { text: string; plant: ReactNode }) {
   const CYCLE = 4.4
   const words = text.split(/\s+/).filter(Boolean).slice(0, 10)
   // container is 288×384 px; the plant sits bottom-center, pot mouth ≈ y 335
@@ -460,7 +470,7 @@ function SwirlLoader({ text, stage }: { text: string; stage: GrowthStage }) {
         transition={{ duration: CYCLE / 2, repeat: Infinity, ease: "easeInOut" }}
       />
       <div className="absolute bottom-0 left-1/2 h-40 w-40 -translate-x-1/2">
-        <GrowthVisual stage={stage} className="h-full w-full" />
+        {plant}
       </div>
       {words.map((w, i) => {
         // scatter via the golden angle — organic spread, not a grid
@@ -504,7 +514,7 @@ function SwirlLoader({ text, stage }: { text: string; stage: GrowthStage }) {
  * Reduced-motion fallback for every variant: the user's words softly displayed
  * above their plant with a gentle static glow. No motion at all.
  */
-function StaticThinking({ text, stage }: { text: string; stage: GrowthStage }) {
+function StaticThinking({ text, plant }: { text: string; plant: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-8" role="status" aria-label="Taking in what you wrote">
       <p className="max-w-[16rem] text-center font-heading text-base italic leading-relaxed text-foreground/80">
@@ -513,7 +523,7 @@ function StaticThinking({ text, stage }: { text: string; stage: GrowthStage }) {
       <div className="relative">
         <div className="pointer-events-none absolute -inset-6 rounded-full" style={{ background: GLOW_BG, opacity: 0.45 }} />
         <div className="relative h-36 w-36">
-          <GrowthVisual stage={stage} className="h-full w-full" />
+          {plant}
         </div>
       </div>
     </div>

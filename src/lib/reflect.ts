@@ -4,6 +4,7 @@
 // NOTE: imports here are relative (not "@/") because api/reflect.ts imports
 // this file and Vercel's esbuild doesn't resolve the Vite alias.
 import { daysBetween, toDateKey, type CheckInRecord } from "./checkins"
+import { growthOn } from "./growth"
 import type { UserProfile } from "./profile"
 import { detectCrisis } from "./safety"
 
@@ -87,7 +88,7 @@ function keepPrivate(text: string): string {
 }
 
 /** What day of the journey `dateKey` is, counting onboarding day as 1. */
-function journeyDayOn(profile: UserProfile, dateKey: string): number {
+export function journeyDayOn(profile: UserProfile, dateKey: string): number {
   return Math.max(1, daysBetween(toDateKey(new Date(profile.onboardedAt)), dateKey) + 1)
 }
 
@@ -111,8 +112,10 @@ export function buildReflectRequest(
   today: { didHabit: boolean; howItWent: string; reason: string },
   todayKey: string,
 ): ReflectRequest {
-  const history = profile.checkIns
-    .filter((c) => c.date !== todayKey && !detectCrisis(c.howItWent, c.reason))
+  const past = profile.checkIns.filter((c) => c.date !== todayKey)
+  const { streak, reflections } = growthOn(past, todayKey)
+  const history = past
+    .filter((c) => !detectCrisis(c.howItWent, c.reason))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-10)
     .map((c: CheckInRecord) => ({
@@ -127,8 +130,8 @@ export function buildReflectRequest(
     habit: keepPrivate(profile.habit),
     whyItMatters: keepPrivate(profile.whyItMatters),
     when: profile.when,
-    streak: profile.streak,
-    reflections: profile.reflections,
+    streak,
+    reflections,
     journeyDay: journeyDayOn(profile, todayKey),
     milestone: milestoneFor(profile, todayKey),
     today: {

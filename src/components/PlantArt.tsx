@@ -1,6 +1,6 @@
-import type { ReactNode } from "react"
+import { createContext, useContext, type ReactNode } from "react"
 import { motion } from "motion/react"
-import type { GrowthStage } from "@/components/GrowthVisual"
+import type { GrowthStage } from "@/lib/growth"
 import type { PlantType } from "@/lib/profile"
 
 // ===========================================================================
@@ -8,6 +8,10 @@ import type { PlantType } from "@/lib/profile"
 // sun glow, grounding shadow, and soft drop-shadow filters — only the plant on
 // top changes. Each plant has 5 stages that spring in part-by-part. Shared
 // viewBox `0 0 64 66`.
+//
+// Two things sit on top of species + stage:
+//  - reflections deepen the leaf greens (PlantDefs) and grow roots (PremiumPot)
+//  - `dormant` mutes the colors and lets the plant droop. Roots never change.
 // ===========================================================================
 
 const SPRING = { type: "spring" as const, stiffness: 80, damping: 14 }
@@ -25,8 +29,24 @@ const LEAF_OVAL = "M0 0 C -4.3 -2.6 -4.3 -7.6 0 -10.8 C 4.3 -7.6 4.3 -2.6 0 0 Z"
 const LEAF_COT = "M0 0 C -3 -1 -3.4 -4.6 0 -5.8 C 3.4 -4.6 3 -1 0 0 Z"
 const LEAF_TREE = "M0 0 C -2.9 -1.6 -3.1 -5.6 0 -7.9 C 3.1 -5.6 2.9 -1.6 0 0 Z"
 
+/** Whether the plant is resting; read by the parts that droop. */
+const Dormant = createContext(false)
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const oklch = (l: number, c: number, h: number) => `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${h.toFixed(1)})`
+
+/** Reflections needed for each root level, and for the deepest leaf color. */
+const ROOT_THRESHOLDS = [1, 3, 7, 15]
+const FULL_COLOR_AT = 15
+
 /** All gradients + soft-shadow filters for every plant scene. */
-export function PlantDefs() {
+export function PlantDefs({ reflections, dormant = false }: { reflections: number; dormant?: boolean }) {
+  const t = Math.min(reflections / FULL_COLOR_AT, 1)
+  // Leaves start pale and deepen with reflections; dormant ones turn to straw.
+  const leaf = (l: number, c: number, h: number) =>
+    dormant ? oklch(l * 0.97, c * 0.42, lerp(h, 88, 0.7)) : oklch(l + lerp(0.07, 0, t), c * lerp(0.55, 1.05, t), h)
+  const bloom = (l: number, c: number, h: number) => (dormant ? oklch(l * 0.93, c * 0.4, h) : oklch(l, c, h))
+
   return (
     <defs>
       {/* shared scene */}
@@ -57,48 +77,48 @@ export function PlantDefs() {
       </linearGradient>
       {/* flower */}
       <linearGradient id="fl-leaf" x1="0.15" y1="0" x2="0.85" y2="1">
-        <stop offset="0%" stopColor="oklch(0.72 0.15 142)" />
-        <stop offset="100%" stopColor="oklch(0.55 0.14 148)" />
+        <stop offset="0%" stopColor={leaf(0.72, 0.15, 142)} />
+        <stop offset="100%" stopColor={leaf(0.55, 0.14, 148)} />
       </linearGradient>
       <linearGradient id="fl-leaf-young" x1="0.15" y1="0" x2="0.85" y2="1">
-        <stop offset="0%" stopColor="oklch(0.79 0.15 138)" />
-        <stop offset="100%" stopColor="oklch(0.65 0.15 142)" />
+        <stop offset="0%" stopColor={leaf(0.79, 0.15, 138)} />
+        <stop offset="100%" stopColor={leaf(0.65, 0.15, 142)} />
       </linearGradient>
       <linearGradient id="fl-stem" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="oklch(0.50 0.13 150)" />
-        <stop offset="50%" stopColor="oklch(0.63 0.14 145)" />
-        <stop offset="100%" stopColor="oklch(0.50 0.13 150)" />
+        <stop offset="0%" stopColor={leaf(0.50, 0.13, 150)} />
+        <stop offset="50%" stopColor={leaf(0.63, 0.14, 145)} />
+        <stop offset="100%" stopColor={leaf(0.50, 0.13, 150)} />
       </linearGradient>
       <radialGradient id="fl-petal" cx="50%" cy="32%" r="70%">
-        <stop offset="0%" stopColor="oklch(0.85 0.12 74)" />
-        <stop offset="100%" stopColor="oklch(0.72 0.15 55)" />
+        <stop offset="0%" stopColor={bloom(0.85, 0.12, 74)} />
+        <stop offset="100%" stopColor={bloom(0.72, 0.15, 55)} />
       </radialGradient>
       <radialGradient id="fl-petal-back" cx="50%" cy="32%" r="70%">
-        <stop offset="0%" stopColor="oklch(0.75 0.13 64)" />
-        <stop offset="100%" stopColor="oklch(0.64 0.14 52)" />
+        <stop offset="0%" stopColor={bloom(0.75, 0.13, 64)} />
+        <stop offset="100%" stopColor={bloom(0.64, 0.14, 52)} />
       </radialGradient>
       <radialGradient id="fl-center" cx="50%" cy="38%" r="60%">
-        <stop offset="0%" stopColor="oklch(0.58 0.11 68)" />
-        <stop offset="100%" stopColor="oklch(0.42 0.09 62)" />
+        <stop offset="0%" stopColor={bloom(0.58, 0.11, 68)} />
+        <stop offset="100%" stopColor={bloom(0.42, 0.09, 62)} />
       </radialGradient>
       <linearGradient id="fl-bud" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="oklch(0.79 0.13 66)" />
-        <stop offset="55%" stopColor="oklch(0.60 0.13 120)" />
-        <stop offset="100%" stopColor="oklch(0.52 0.13 148)" />
+        <stop offset="0%" stopColor={bloom(0.79, 0.13, 66)} />
+        <stop offset="55%" stopColor={bloom(0.60, 0.13, 120)} />
+        <stop offset="100%" stopColor={bloom(0.52, 0.13, 148)} />
       </linearGradient>
       {/* succulent — cooler sage, two depth layers + reddish-tipped outer leaves */}
       <linearGradient id="succ-leaf" x1="0.2" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stopColor="oklch(0.74 0.07 158)" />
-        <stop offset="100%" stopColor="oklch(0.56 0.08 162)" />
+        <stop offset="0%" stopColor={leaf(0.74, 0.07, 158)} />
+        <stop offset="100%" stopColor={leaf(0.56, 0.08, 162)} />
       </linearGradient>
       <linearGradient id="succ-leaf-back" x1="0.2" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stopColor="oklch(0.66 0.07 160)" />
-        <stop offset="100%" stopColor="oklch(0.50 0.08 163)" />
+        <stop offset="0%" stopColor={leaf(0.66, 0.07, 160)} />
+        <stop offset="100%" stopColor={leaf(0.50, 0.08, 163)} />
       </linearGradient>
       <linearGradient id="succ-tip" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="oklch(0.62 0.13 33)" />
-        <stop offset="42%" stopColor="oklch(0.62 0.09 70)" />
-        <stop offset="100%" stopColor="oklch(0.56 0.08 162)" />
+        <stop offset="0%" stopColor={bloom(0.62, 0.13, 33)} />
+        <stop offset="42%" stopColor={bloom(0.62, 0.09, 70)} />
+        <stop offset="100%" stopColor={bloom(0.56, 0.08, 162)} />
       </linearGradient>
       <radialGradient id="succ-star" cx="50%" cy="38%" r="62%">
         <stop offset="0%" stopColor="oklch(0.97 0.012 95)" />
@@ -106,26 +126,26 @@ export function PlantDefs() {
       </radialGradient>
       {/* herb — muted basil green (restrained chroma), darker + textured later */}
       <linearGradient id="herb-leaf" x1="0.2" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stopColor="oklch(0.70 0.11 140)" />
-        <stop offset="100%" stopColor="oklch(0.52 0.11 148)" />
+        <stop offset="0%" stopColor={leaf(0.70, 0.11, 140)} />
+        <stop offset="100%" stopColor={leaf(0.52, 0.11, 148)} />
       </linearGradient>
       <linearGradient id="herb-leaf-deep" x1="0.2" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stopColor="oklch(0.60 0.11 144)" />
-        <stop offset="100%" stopColor="oklch(0.44 0.11 150)" />
+        <stop offset="0%" stopColor={leaf(0.60, 0.11, 144)} />
+        <stop offset="100%" stopColor={leaf(0.44, 0.11, 150)} />
       </linearGradient>
       <linearGradient id="herb-stem" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="oklch(0.46 0.10 150)" />
-        <stop offset="50%" stopColor="oklch(0.58 0.11 144)" />
-        <stop offset="100%" stopColor="oklch(0.46 0.10 150)" />
+        <stop offset="0%" stopColor={leaf(0.46, 0.10, 150)} />
+        <stop offset="50%" stopColor={leaf(0.58, 0.11, 144)} />
+        <stop offset="100%" stopColor={leaf(0.46, 0.10, 150)} />
       </linearGradient>
       {/* tree — woody trunk + layered canopy */}
       <linearGradient id="tree-leaf" x1="0.2" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stopColor="oklch(0.66 0.14 146)" />
-        <stop offset="100%" stopColor="oklch(0.48 0.12 151)" />
+        <stop offset="0%" stopColor={leaf(0.66, 0.14, 146)} />
+        <stop offset="100%" stopColor={leaf(0.48, 0.12, 151)} />
       </linearGradient>
       <linearGradient id="tree-leaf-deep" x1="0.2" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stopColor="oklch(0.58 0.13 148)" />
-        <stop offset="100%" stopColor="oklch(0.42 0.11 152)" />
+        <stop offset="0%" stopColor={leaf(0.58, 0.13, 148)} />
+        <stop offset="100%" stopColor={leaf(0.42, 0.11, 152)} />
       </linearGradient>
       <linearGradient id="tree-trunk" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0%" stopColor="oklch(0.36 0.05 56)" />
@@ -152,8 +172,41 @@ export function GroundShadow() {
   return <ellipse cx="32" cy="64.4" rx="19" ry="2.4" fill="url(#pl-ground)" />
 }
 
-/** Gradient pot, soft drop shadow, terracotta lip, dark inner soil. */
-export function PremiumPot() {
+/** Roots by level, drawn from the soil line down. Each level keeps the last one's shape. */
+const ROOTS: string[][] = [
+  ["M32 51 C32.4 52.4 31.7 53.4 32 54.8"],
+  [
+    "M32 51 C32.5 53 31.5 55 32 57.4",
+    "M31.7 51.4 C30.8 53 29.4 53.8 28.5 55.6",
+    "M32.3 51.4 C33.3 53 34.6 53.6 35.6 55.3",
+  ],
+  [
+    "M32 51 C32.6 54 31.4 57 32 60.2",
+    "M31.7 51.4 C30.6 53.6 28.8 55 27.7 58.4",
+    "M32.3 51.4 C33.5 53.6 35.2 54.8 36.4 58.2",
+    "M31.5 51.2 C29.4 52.2 27 52.6 25 54.6",
+    "M32.5 51.2 C34.6 52.2 37 52.4 39 54.3",
+  ],
+  [
+    "M32 51 C32.6 54 31.4 57.4 32 61.2",
+    "M31.7 51.4 C30.6 53.6 28.6 55.4 27.3 60.4",
+    "M32.3 51.4 C33.5 53.6 35.4 55.2 36.8 60.2",
+    "M31.5 51.2 C29.2 52.2 25.8 52.8 23.6 57",
+    "M32.5 51.2 C34.8 52.2 38.2 52.6 40.4 56.7",
+    "M29.4 55.2 C28 56 26.2 56.6 25.2 59.2",
+    "M34.8 55 C36.2 55.8 38 56.4 38.9 58.9",
+    "M32 56 C31 57.4 30 58.6 29.7 60.6",
+    "M32 56 C33 57.4 34 58.6 34.4 60.6",
+  ],
+]
+const ROOT_WIDTH = [0.6, 0.7, 0.8, 0.9]
+
+/**
+ * Gradient pot, soft drop shadow, terracotta lip, dark inner soil. The front is
+ * cut away so the roots show: they're what reflecting grows.
+ */
+export function PremiumPot({ reflections, growRoots = false }: { reflections: number; growRoots?: boolean }) {
+  const level = ROOT_THRESHOLDS.filter((n) => reflections >= n).length
   return (
     <g>
       <path
@@ -161,6 +214,29 @@ export function PremiumPot() {
         fill="url(#pl-pot)"
         filter="url(#pl-shadow-pot)"
       />
+      <path
+        d="M20.2 51 L22.6 60.6 Q23 62.2 24.6 62.2 L39.4 62.2 Q41 62.2 41.4 60.6 L43.8 51 Z"
+        fill="url(#pl-soil)"
+        stroke="oklch(0.36 0.05 52)"
+        strokeWidth="0.5"
+      />
+      {level > 0 && (
+        <g key={level} stroke="oklch(0.82 0.055 82)" strokeWidth={ROOT_WIDTH[level - 1]} strokeLinecap="round" fill="none">
+          {ROOTS[level - 1].map((d) =>
+            growRoots ? (
+              <motion.path
+                key={d}
+                d={d}
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 2, ease: "easeOut", delay: 0.25, opacity: { duration: 0.2, delay: 0.25 } }}
+              />
+            ) : (
+              <path key={d} d={d} />
+            ),
+          )}
+        </g>
+      )}
       <ellipse cx="32" cy="47.6" rx="17.4" ry="3.3" fill="url(#pl-lip)" />
       <ellipse cx="32" cy="47.9" rx="13.8" ry="2.4" fill="url(#pl-soil)" />
     </g>
@@ -196,19 +272,27 @@ interface LeafProps {
   gradId?: string
   hl?: string
   hlColor?: string
+  /** degrees a dormant leaf falls outward from where it normally points */
+  droop?: number
   animate: boolean
   delay: number
 }
 
-function Leaf({ x, y, rot, scale, path = LEAF_TEARDROP, gradId = "fl-leaf", hl, hlColor = "oklch(0.86 0.10 134)", animate, delay }: LeafProps) {
+function Leaf({ x, y, rot, scale, path = LEAF_TEARDROP, gradId = "fl-leaf", hl, hlColor = "oklch(0.86 0.10 134)", droop = 64, animate, delay }: LeafProps) {
+  const dormant = useContext(Dormant)
   const content = (
     <>
       <g filter="url(#pl-shadow-leaf)">
         <path d={path} fill={`url(#${gradId})`} />
       </g>
-      {hl && <path d={hl} stroke={hlColor} strokeWidth="0.6" strokeLinecap="round" fill="none" opacity="0.5" />}
+      {hl && !dormant && <path d={hl} stroke={hlColor} strokeWidth="0.6" strokeLinecap="round" fill="none" opacity="0.5" />}
     </>
   )
+  if (dormant) {
+    // Falls away from the stem and curls in a little.
+    const fallen = (rot < 0 ? -1 : 1) * (Math.abs(rot) + droop)
+    return <g transform={`translate(${x} ${y}) rotate(${fallen}) scale(${scale * 0.78} ${scale * 0.94})`}>{content}</g>
+  }
   if (!animate) {
     return <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${scale})`}>{content}</g>
   }
@@ -310,7 +394,36 @@ function Bloom({ animate, delay }: { animate: boolean; delay: number }) {
   )
 }
 
+/** Dormant bud or bloom: the stem bends over near the top and the head hangs. */
+function HangingFlower({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Stem d="M32 47.5 C30.6 38 31 25 33.2 18.5 C34.8 13.8 39.4 13.8 40.4 18.4" width={2.2} animate={false} />
+      <FlowerLeaves animate={false} scaleTop={0.7} />
+      <g transform="translate(40.8 18.4) rotate(168) scale(0.8)">{children}</g>
+    </>
+  )
+}
+
 function FlowerStage({ stage, animate }: { stage: GrowthStage; animate: boolean }) {
+  const dormant = useContext(Dormant)
+  if (dormant && (stage === "budding" || stage === "flowering")) {
+    return (
+      <HangingFlower>
+        {/* petals fold shut around the center while it rests */}
+        {stage === "flowering" ? (
+          <g filter="url(#pl-shadow-leaf)">
+            {[-34, 34, -17, 17, 0].map((a, i) => (
+              <ellipse key={a} cx="0" cy="-5.6" rx="2.7" ry="5.6" fill={i < 2 ? "url(#fl-petal-back)" : "url(#fl-petal)"} transform={`rotate(${a})`} />
+            ))}
+          </g>
+        ) : (
+          <path d="M0 -9 C-3.2 -7.4 -3.2 -1.6 0 0 C3.2 -1.6 3.2 -7.4 0 -9 Z" fill="url(#fl-bud)" />
+        )}
+        <path d="M-2.6 -1.8 Q0 1.6 2.6 -1.8" stroke="url(#fl-leaf)" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+      </HangingFlower>
+    )
+  }
   switch (stage) {
     case "sprout":
       return (
@@ -386,6 +499,8 @@ function Rosette({ cy, leaves, animate, baseDelay = 0.5 }: { cy: number; leaves:
           gradId={l.tip ? "succ-tip" : l.back ? "succ-leaf-back" : "succ-leaf"}
           hl={l.back ? undefined : HL_FLESHY}
           hlColor="oklch(0.88 0.05 158)"
+          // a rosette sits on the soil, so it flattens and spills over the rim
+          droop={l.rot === 0 ? 0 : Math.min(36, 106 - Math.abs(l.rot))}
           animate={animate}
           delay={baseDelay + i * 0.09}
         />
@@ -397,6 +512,7 @@ function Rosette({ cy, leaves, animate, baseDelay = 0.5 }: { cy: number; leaves:
 function Starflower({ animate, delay }: { animate: boolean; delay: number }) {
   const cx = 32
   const cy = 31
+  if (useContext(Dormant)) return null
   return (
     <Pop origin="50% 50%" animate={animate} delay={delay}>
       {[0, 60, 120, 180, 240, 300].map((a) => (
@@ -505,6 +621,7 @@ function whiteBuds(cx: number, cy: number) {
 }
 
 function HerbStage({ stage, animate }: { stage: GrowthStage; animate: boolean }) {
+  const dormant = useContext(Dormant)
   switch (stage) {
     case "sprout":
       return (
@@ -550,11 +667,13 @@ function HerbStage({ stage, animate }: { stage: GrowthStage; animate: boolean })
           {herbLeaf(32.8, 32, 52, 0.8, true, animate, 0.88)}
           {herbLeaf(30.8, 24, -44, 0.72, true, animate, 1.0)}
           {herbLeaf(33.2, 24, 44, 0.72, true, animate, 1.1)}
-          <Pop origin="50% 100%" animate={animate} delay={1.2}>
-            {whiteBuds(24, 18)}
-            {whiteBuds(40, 18)}
-            {whiteBuds(32, 18)}
-          </Pop>
+          {!dormant && (
+            <Pop origin="50% 100%" animate={animate} delay={1.2}>
+              {whiteBuds(24, 18)}
+              {whiteBuds(40, 18)}
+              {whiteBuds(32, 18)}
+            </Pop>
+          )}
         </>
       )
     default:
@@ -571,6 +690,18 @@ function Trunk({ d, width, animate }: { d: string; width: number; animate: boole
 }
 
 function Canopy({ cx, cy, animate, delay, blossoms }: { cx: number; cy: number; animate: boolean; delay: number; blossoms?: boolean }) {
+  if (useContext(Dormant)) {
+    // Thinned out: a few leaves still hanging from bare branches.
+    return (
+      <>
+        {[
+          [-6.5, 4, -40], [-5, 7.5, -20], [-1.5, 4.5, -30], [0.5, 5.5, 40], [2, 3.5, 20], [5, 7.5, 24], [6.5, 4, 44], [-3.5, 10, -48], [3.6, 10, 46],
+        ].map(([dx, dy, rot]) => (
+          <Leaf key={`${dx}`} x={cx + dx} y={cy + dy} rot={rot} scale={0.72} path={LEAF_TREE} gradId={dx < 0 ? "tree-leaf" : "tree-leaf-deep"} droop={100} animate={false} delay={0} />
+        ))}
+      </>
+    )
+  }
   const blobs = [
     { dx: 0, dy: 1, r: 9, deep: true },
     { dx: -6.5, dy: 2.5, r: 6, deep: true },
@@ -655,8 +786,33 @@ function TreeStage({ stage, animate }: { stage: GrowthStage; animate: boolean })
 // ===========================================================================
 
 /** Renders the right plant body for a type + stage (seed is shared). */
-export function PlantStageBody({ type, stage, animate }: { type: PlantType; stage: GrowthStage; animate: boolean }) {
-  if (stage === "seed") return <SeedStage animate={animate} />
+export function PlantStageBody({ type, stage, dormant = false, animate }: { type: PlantType; stage: GrowthStage; dormant?: boolean; animate: boolean }) {
+  if (stage === "seed") return <SeedStage animate={animate && !dormant} />
+  if (dormant) {
+    return (
+      <Dormant.Provider value>
+        <g transform="rotate(4 32 47.5)">
+          <SpeciesBody type={type} stage={stage} animate={false} />
+        </g>
+        {/* a couple of leaves on the ground beside the pot */}
+        <g fill={`url(#${FALLEN_LEAF[type]})`}>
+          <path d={LEAF_TREE} transform="translate(9.5 64.6) rotate(82) scale(0.62)" />
+          <path d={LEAF_TREE} transform="translate(54 64.4) rotate(-74) scale(0.52)" />
+        </g>
+      </Dormant.Provider>
+    )
+  }
+  return <SpeciesBody type={type} stage={stage} animate={animate} />
+}
+
+const FALLEN_LEAF: Record<PlantType, string> = {
+  flower: "fl-leaf",
+  succulent: "succ-leaf-back",
+  herb: "herb-leaf",
+  sapling: "tree-leaf",
+}
+
+function SpeciesBody({ type, stage, animate }: { type: PlantType; stage: GrowthStage; animate: boolean }) {
   switch (type) {
     case "flower":
       return <FlowerStage stage={stage} animate={animate} />
@@ -670,39 +826,17 @@ export function PlantStageBody({ type, stage, animate }: { type: PlantType; stag
 }
 
 /**
- * Full static scene (glow → ground → pot → plant) for one type + stage. Used by
- * the onboarding picker; `glow` lets Home inject an animated, pulsing glow.
- */
-export function PlantScene({
-  type,
-  stage,
-  animate = false,
-  glow,
-}: {
-  type: PlantType
-  stage: GrowthStage
-  animate?: boolean
-  glow?: ReactNode
-}) {
-  return (
-    <>
-      <PlantDefs />
-      {glow ?? <ellipse {...PLANT_GLOW} fill="url(#pl-sun)" opacity={PLANT_GLOW_BASE} />}
-      <GroundShadow />
-      <PremiumPot />
-      <PlantStageBody type={type} stage={stage} animate={animate} />
-    </>
-  )
-}
-
-/**
- * Onboarding "choose your plant" picker — shows each plant's mature form, all
- * now in the premium style.
+ * Onboarding "choose your plant" picker — each plant at its best: fully grown,
+ * with the roots and color that come from reflecting.
  */
 export function PlantArt({ type, className }: { type: PlantType; className?: string }) {
   return (
     <svg viewBox="0 0 64 66" className={className} role="img" aria-label={`${type} illustration`}>
-      <PlantScene type={type} stage="flowering" animate={false} />
+      <PlantDefs reflections={FULL_COLOR_AT} />
+      <ellipse {...PLANT_GLOW} fill="url(#pl-sun)" opacity={PLANT_GLOW_BASE} />
+      <GroundShadow />
+      <PremiumPot reflections={FULL_COLOR_AT} />
+      <PlantStageBody type={type} stage="flowering" animate={false} />
     </svg>
   )
 }

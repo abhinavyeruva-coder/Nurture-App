@@ -1,22 +1,15 @@
-import { useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { AppFrame } from "@/components/AppFrame"
 import { HomeScreen } from "@/components/HomeScreen"
 import { CheckInScreen, type CheckInAnswers } from "@/components/CheckInScreen"
 import { GrowthLogScreen } from "@/components/GrowthLogScreen"
 import { OnboardingFlow } from "@/components/OnboardingFlow"
-import type { GrowthStage } from "@/components/GrowthVisual"
-import { TODAY, toDateKey, type CheckInRecord } from "@/lib/checkins"
+import type { CheckInRecord } from "@/lib/checkins"
+import { growthOn } from "@/lib/growth"
 import { loadProfile, saveProfile, type UserProfile } from "@/lib/profile"
-import { buildReflectRequest, fetchReflection, pickFallback, type ReflectResult } from "@/lib/reflect"
-
-function stageFromStreak(streak: number): GrowthStage {
-  if (streak <= 3) return "seed" // days 1–3
-  if (streak <= 7) return "sprout" // days 4–7
-  if (streak <= 14) return "sapling" // days 8–14
-  if (streak <= 30) return "budding" // days 15–30
-  return "flowering" // day 31+
-}
+import { buildReflectRequest, fetchReflection, journeyDayOn, pickFallback, type ReflectResult } from "@/lib/reflect"
+import { useToday } from "@/lib/useToday"
 
 type Screen = "home" | "checkin" | "log"
 
@@ -26,6 +19,11 @@ function App() {
   const [screen, setScreen] = useState<Screen>("home")
   // One-time onboarding → home reveal (plant grows, UI staggers in).
   const [intro, setIntro] = useState(false)
+
+  const today = useToday()
+  // The day being checked in for. Set when the check-in opens, so one that
+  // runs past midnight still counts for the day it was about.
+  const checkInDay = useRef(today)
 
   // The AI reply lands seconds after the check-in is saved, so changes are
   // applied to the latest profile rather than the one from an older render.
@@ -46,30 +44,17 @@ function App() {
   // fetchReflection falls back to warm generic copy.
   const handleReflect = (answers: CheckInAnswers): Promise<ReflectResult> => {
     if (!profile) return Promise.resolve(pickFallback())
-    return fetchReflection(buildReflectRequest(profile, answers, todayKey))
+    return fetchReflection(buildReflectRequest(profile, answers, checkInDay.current))
   }
 
   const handleCompleteCheckIn = (answers: CheckInAnswers) => {
     if (!profile) return
-    const wroteReflection = Boolean(answers.howItWent.trim() || answers.reason.trim())
-    const record: CheckInRecord = { date: toDateKey(TODAY), ...answers }
-
-    let { streak, longestStreak, reflections } = profile
-    if (answers.didHabit) {
-      streak = profile.streak + 1
-      longestStreak = Math.max(profile.longestStreak, streak)
-    }
-    if (wroteReflection) reflections = profile.reflections + 1
-
-    const next: UserProfile = {
+    const record: CheckInRecord = { date: checkInDay.current, ...answers }
+    updateProfile({
       ...profile,
-      streak,
-      longestStreak,
-      reflections,
       // one record per day — replace today's if it already exists
       checkIns: [...profile.checkIns.filter((c) => c.date !== record.date), record],
-    }
-    updateProfile(next)
+    })
   }
 
   // The check-in is already saved by now; this only adds the reply to it.
@@ -77,13 +62,12 @@ function App() {
     if (!latest.current) return
     updateProfile({
       ...latest.current,
-      checkIns: latest.current.checkIns.map((c) => (c.date === todayKey ? { ...c, aiResponse } : c)),
+      checkIns: latest.current.checkIns.map((c) => (c.date === checkInDay.current ? { ...c, aiResponse } : c)),
     })
   }
 
-  const todayKey = toDateKey(TODAY)
-  const checkedInToday = profile ? profile.checkIns.some((c) => c.date === todayKey) : false
-  const stage = profile ? stageFromStreak(profile.streak) : "seed"
+  const checkedInToday = profile ? profile.checkIns.some((c) => c.date === today) : false
+  const growth = useMemo(() => growthOn(profile?.checkIns ?? [], today), [profile, today])
 
   return (
     <AppFrame>
@@ -100,14 +84,13 @@ function App() {
               userName={profile.name}
               goalName={profile.habit}
               plantType={profile.plant}
-              streak={profile.streak}
-              longestStreak={profile.longestStreak}
-              reflections={profile.reflections}
-              stage={stage}
-              isWilting={false}
-              inGracePeriod={false}
+              growth={growth}
+              journeyDay={journeyDayOn(profile, today)}
               checkedInToday={checkedInToday}
-              onCheckIn={() => setScreen("checkin")}
+              onCheckIn={() => {
+                checkInDay.current = today
+                setScreen("checkin")
+              }}
               onViewLog={() => setScreen("log")}
               intro={intro}
               onIntroComplete={() => setIntro(false)}
@@ -117,7 +100,7 @@ function App() {
 
         {profile && screen === "log" && (
           <motion.div key="log" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <GrowthLogScreen goalName={profile.habit} entries={profile.checkIns} onBack={() => setScreen("home")} />
+            <GrowthLogScreen goalName={profile.habit} entries={profile.checkIns} today={today} onBack={() => setScreen("home")} />
           </motion.div>
         )}
 
@@ -125,8 +108,8 @@ function App() {
           <motion.div key="checkin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             <CheckInScreen
               goalName={profile.habit}
-              currentStage={stage}
-              grownStage={stageFromStreak(profile.streak + 1)}
+              plantType={profile.plant}
+              growth={growth}
               onReflect={handleReflect}
               onComplete={handleCompleteCheckIn}
               onReply={handleReply}

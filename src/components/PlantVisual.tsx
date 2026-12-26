@@ -9,16 +9,18 @@ import {
   PLANT_GLOW,
   PLANT_GLOW_BASE,
 } from "@/components/PlantArt"
-import type { GrowthStage } from "@/components/GrowthVisual"
+import type { Growth } from "@/lib/growth"
 import type { PlantType } from "@/lib/profile"
 
 interface PlantVisualProps {
   /** which plant the user chose during onboarding */
   type: PlantType
-  /** current growth stage — drives which stage art renders */
-  stage: GrowthStage
-  /** true during the one-time onboarding reveal (settles the seed in + pulses) */
+  /** stage sets the size; reflections set leaf color and roots; dormant wilts it */
+  growth: Pick<Growth, "stage" | "reflections" | "dormant">
+  /** springs the plant in and pulses the glow (onboarding reveal, new stage, waking up) */
   animateIn?: boolean
+  /** draws the roots in slowly — used after a check-in */
+  growRoots?: boolean
   /** skip all entrance/pulse animation (prefers-reduced-motion) */
   reducedMotion?: boolean
   className?: string
@@ -29,52 +31,46 @@ const glowPulse = {
   transition: { duration: 1, times: [0, 0.5, 1], ease: "easeOut" as const },
 }
 
-/**
- * The Home plant card. Every species now uses the premium scene — gradient pot,
- * soft shadows, a warm sun glow, and per-stage art that springs in stem → leaves
- * → bloom. On a stage change (and once on the onboarding reveal) the sun glow
- * pulses to mark the moment.
- */
-export function PlantVisual({ type, stage, animateIn = false, reducedMotion = false, className }: PlantVisualProps) {
-  const prevStage = useRef(stage)
-  const stageChanged = prevStage.current !== stage
+/** Plain-words version of the picture, for screen readers. */
+function describe(type: PlantType, { stage, reflections, dormant }: PlantVisualProps["growth"]): string {
+  const plant = stage === "seed" ? "seed" : `${type === "sapling" ? "tree" : type}, ${stage} stage`
+  const roots = reflections >= 15 ? "deep roots" : reflections >= 3 ? "growing roots" : reflections >= 1 ? "a first root" : "no roots yet"
+  return `Your ${plant}${dormant ? ", resting," : ""} with ${roots}`
+}
+
+/** The user's own plant: soft shadows, warm sun glow, and a pot you can see into. */
+export function PlantVisual({ type, growth, animateIn = false, growRoots = false, reducedMotion = false, className }: PlantVisualProps) {
+  const { stage, reflections, dormant } = growth
   const glow = useAnimationControls()
-  const didIntroPulse = useRef(false)
+  const pulsed = useRef(false)
+  const animate = animateIn && !reducedMotion
 
-  // Pulse the glow on a genuine stage change.
   useEffect(() => {
-    if (prevStage.current === stage) return
-    prevStage.current = stage
-    if (!reducedMotion) glow.start(glowPulse)
-  }, [stage, reducedMotion, glow])
-
-  // Pulse once on the onboarding reveal — signals the start of the journey.
-  useEffect(() => {
-    if (animateIn && !reducedMotion && !didIntroPulse.current) {
-      didIntroPulse.current = true
+    if (animate && !pulsed.current) {
+      pulsed.current = true
       glow.start(glowPulse)
     }
-  }, [animateIn, reducedMotion, glow])
+  }, [animate, glow])
 
-  const animate = !reducedMotion && (stageChanged || animateIn)
+  const glowOpacity = dormant ? PLANT_GLOW_BASE * 0.5 : PLANT_GLOW_BASE
 
   return (
     <div className={cn("relative flex items-end justify-center", className)}>
-      <svg viewBox="0 0 64 66" className="h-full w-full" role="img" aria-label={stage === "seed" ? "Your seed" : `Your ${type} — ${stage}`}>
-        <PlantDefs />
-        <motion.ellipse {...PLANT_GLOW} fill="url(#pl-sun)" initial={{ opacity: PLANT_GLOW_BASE }} animate={glow} />
+      <svg viewBox="0 0 64 66" className="h-full w-full overflow-visible" role="img" aria-label={describe(type, growth)}>
+        <PlantDefs reflections={reflections} dormant={dormant} />
+        <motion.ellipse {...PLANT_GLOW} fill="url(#pl-sun)" initial={{ opacity: glowOpacity }} animate={glow} />
         <GroundShadow />
-        <PremiumPot />
-        {/* swap only the plant on stage change; pot + glow stay put */}
-        <AnimatePresence mode="wait">
+        <PremiumPot reflections={reflections} growRoots={growRoots && !reducedMotion} />
+        {/* swap only the plant when it changes; pot + glow stay put */}
+        <AnimatePresence mode="wait" initial={false}>
           <motion.g
-            key={stage}
-            initial={animate ? { opacity: 0 } : false}
+            key={`${stage}-${dormant}`}
+            initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: reducedMotion ? 0 : 0.3 }}
           >
-            <PlantStageBody type={type} stage={stage} animate={animate} />
+            <PlantStageBody type={type} stage={stage} dormant={dormant} animate={animate} />
           </motion.g>
         </AnimatePresence>
       </svg>

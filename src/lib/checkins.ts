@@ -16,13 +16,6 @@ export interface CheckInRecord {
   aiResponse?: string
 }
 
-/**
- * The app's notion of "today". Now that real persistence drives the app, this
- * is the actual current date — used for the calendar's today-ring and to key
- * freshly logged check-ins. (`MOCK_CHECKINS` below is retained only for demos.)
- */
-export const TODAY = new Date()
-
 /** Local-time `YYYY-MM-DD` key for a Date. */
 export function toDateKey(d: Date): string {
   const y = d.getFullYear()
