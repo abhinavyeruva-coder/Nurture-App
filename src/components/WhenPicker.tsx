@@ -21,7 +21,7 @@ export function WhenPicker({ value, onChange, small = false }: { value: string; 
               (picked ? "z-10" : "")
             }
           >
-            {picked && <Glide id={id} className="rounded-2xl bg-primary shadow-lift" />}
+            {picked && <Glide id={id} leaf={small ? 14 : 20} className="rounded-2xl bg-primary shadow-lift" />}
             <span className={"relative z-20 transition-colors duration-200 " + (picked ? "text-primary-foreground" : "text-foreground")}>{opt}</span>
           </button>
         )

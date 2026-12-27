@@ -1,16 +1,18 @@
-import { Suspense, lazy, useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useState, type CSSProperties } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Settings, Share, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
 import { GreenhouseIcon } from "@/components/GreenhouseIcon"
 import { PlantVisual } from "@/components/PlantVisual"
 import type { SettingsProps } from "@/components/SettingsSheet"
 import { ShareButton } from "@/components/ShareButton"
+import { StageProgress } from "@/components/StageProgress"
+import { HALO } from "@/lib/daylight"
 import { REVIVE_DAYS, type Growth } from "@/lib/growth"
 import { canHarvest } from "@/lib/greenhouse"
 import type { PlantType } from "@/lib/profile"
 import { STAGE_META } from "@/lib/stages"
+import { useDaylight } from "@/lib/useDaylight"
 
 const SettingsSheet = lazy(() => import("@/components/SettingsSheet"))
 
@@ -80,6 +82,7 @@ export function HomeScreen({
   const { streak, longestStreak, reflections } = growth
   const progress = progressPercent(growth)
   const notice = missedDayNotice(growth)
+  const sun = HALO[useDaylight()]
 
   const reduce = useReducedMotion() ?? false
   const revealing = intro && !reduce
@@ -138,7 +141,7 @@ export function HomeScreen({
         {/* the plant stands on the page itself, with nothing boxed around it */}
         <motion.section className="flex flex-1 flex-col items-center justify-center py-4" {...reveal(0.15, true)}>
           <div className={"relative aspect-square " + (notice ? "h-[clamp(9rem,calc(var(--app-height,100dvh)*0.27),16rem)]" : "h-[clamp(10rem,calc(var(--app-height,100dvh)*0.33),19rem)]")}>
-            <div className={"halo breathe absolute -inset-[16%] " + (growth.dormant ? "saturate-50" : "")} aria-hidden />
+            <div className={"halo breathe absolute -inset-[16%] " + (growth.dormant ? "saturate-50" : "")} style={{ "--halo-core": sun.core, "--halo-edge": sun.edge } as CSSProperties} aria-hidden />
             <PlantVisual
               type={plantType}
               growth={growth}
@@ -165,8 +168,8 @@ export function HomeScreen({
               </button>
             </>
           ) : (
-            <div className="mt-3 w-full max-w-[15rem]">
-              <Progress value={progress} aria-label={growth.dormant ? "Progress to waking up" : "Progress to the next stage"} className="h-1.5 bg-primary/10" />
+            <div className="mt-6 w-full max-w-[15rem]">
+              <StageProgress value={progress} label={growth.dormant ? "Progress to waking up" : "Progress to the next stage"} resting={growth.dormant} />
               <div className="mt-2 flex justify-between gap-3 text-[0.8125rem] font-medium tabular-nums text-muted-foreground">
                 <span>{stageDetail(growth, journeyDay)}</span>
                 <span>{progress}%</span>

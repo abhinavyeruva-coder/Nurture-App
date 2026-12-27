@@ -31,7 +31,7 @@ This is NOT just a streak app. It's a self-awareness tool disguised as a habit a
 - `heading` for Fraunces (tight tracking, light weight), `eyebrow` for small uppercase labels, `tabular-nums` on numbers that change or line up.
 - `canvas` is the paper grain plus two soft washes. It's static images, not an SVG filter or a `blur()`, so it costs nothing to scroll. Keep the grain barely visible.
 - `breeze` sways one plant layer. It and `breathe` pause while a sheet is open, because the blurred page behind it would be redrawn every frame.
-- `halo breathe` is the warm light behind the plant. With reduced motion it only changes brightness.
+- `halo breathe` is the warm light behind the plant. On Home its color follows the local hour (`HALO` in `src/lib/daylight.ts`, checked for contrast and for no blues in `tests/daylight.test.ts`). With reduced motion it only changes brightness.
 - `arrive` pops items in once when a screen opens (Growth Log days, Greenhouse shelves). Give each a short `animationDelay`, and keep the last one under 0.3s.
 - Animate `transform` strings, `opacity` and `filter` (not Motion's `x`/`scale` shorthands) for anything that loops, so the browser can run it off the main thread.
 
@@ -153,7 +153,9 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `src/components/Walkthrough.tsx` — the intro cards, on native scroll snapping. The sample reply says "Example", never the AI label.
 - `src/components/FocusWords.tsx` / `StepDots.tsx` / `Toggle.tsx` / `GreenhouseIcon.tsx` — words coming into focus, progress dots, the on/off switch, and the glasshouse icon.
 - `src/components/Watering.tsx` — the drops, ripples and soil glow after a Yes. Never blue.
-- `src/components/Glide.tsx` — the highlight that glides to whichever choice is picked. `WhenPicker.tsx` (onboarding and Settings) and the plant picker use it. Its comment lists the classes the group needs.
+- `src/components/Glide.tsx` — the highlight that glides to whichever choice is picked. A few leaves ride its trailing edge; they're its children, so they can't drift from it. `WhenPicker.tsx` (onboarding and Settings) and the plant picker use it. Its comment lists the classes the group needs.
+- `src/components/StageProgress.tsx` — Home's progress bar with a sprout on its tip. It remembers what it showed last, so coming back from a check-in moves it on by that day.
+- `src/components/TinyLeaf.tsx` — a small leaf with its own colors, for places with no plant on screen.
 - `src/components/TiltCard.tsx` — tilts the story card preview toward your finger. Only the preview moves; the shared image is untouched.
 - `src/lib/motion.ts` — shared easing, `screenMotion` (screens rise) and `stepMotion` (steps glide, reversed when going back).
 - `src/lib/reflect.ts` — builds the AI request, calls `/api/reflect`, returns a `ReflectResult` (`text`, `needsSupport`, `source`). Shared with `api/reflect.ts`, so it must use relative imports.
