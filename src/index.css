@@ -103,6 +103,41 @@
   box-shadow: 0 0 8px 2px oklch(0.8 0.09 145 / 0.5);
 }
 
+/* Leaves circling the plant while the AI thinks: see LeafSpiral.tsx. */
+@utility space-3d {
+  transform-style: preserve-3d;
+}
+@utility leaf-orbit {
+  animation: leaf-orbit linear infinite;
+}
+@utility leaf-twirl {
+  animation: leaf-twirl ease-in-out infinite, leaf-depth linear infinite;
+}
+@utility mote-drift {
+  opacity: 0;
+  animation: mote-drift ease-in-out infinite;
+}
+@keyframes leaf-orbit {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+@keyframes leaf-twirl {
+  0% { transform: rotateZ(-26deg) rotateY(0deg); }
+  50% { transform: rotateZ(30deg) rotateY(180deg); }
+  100% { transform: rotateZ(-26deg) rotateY(360deg); }
+}
+/* furthest away a quarter of the way around, closest at three quarters */
+@keyframes leaf-depth {
+  0%, 50%, 100% { opacity: 0.88; }
+  25% { opacity: 0.5; }
+  75% { opacity: 1; }
+}
+@keyframes mote-drift {
+  0% { opacity: 0; transform: translate(var(--from)) scale(0.4); }
+  25%, 65% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(var(--to)) scale(0.8); }
+}
+
 /* tap feedback for anything pressable. Uses `scale`, so it never fights Motion's `transform`. */
 @utility press {
   transition: scale 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out;

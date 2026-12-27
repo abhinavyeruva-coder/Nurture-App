@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, Check, Share, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,6 @@ import { SupportScreen } from "@/components/SupportScreen"
 import { detectCrisis } from "@/lib/safety"
 import type { Growth } from "@/lib/growth"
 import { stepMotion } from "@/lib/motion"
-import { pickPhrases } from "@/lib/phrases"
 import type { PlantType } from "@/lib/profile"
 import { isEnough, type ReflectResult } from "@/lib/reflect"
 import { STAGE_ARRIVAL } from "@/lib/stages"
@@ -40,8 +39,8 @@ type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
 const TOTAL_QUESTIONS = 3
 
-/** Long enough that a fast reply still feels considered. */
-const MIN_ABSORB_MS = 900
+/** Long enough for the leaves to finish one spiral, however fast the reply is. */
+const MIN_ABSORB_MS = 1400
 
 interface BranchCopy {
   q2Title: string
@@ -89,9 +88,6 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
 
   const wokeUp = before.dormant && !growth.dormant
   const newStage = growth.stage !== before.stage
-
-  // What the plant takes in while we wait: pieces of what they just wrote.
-  const phrases = useMemo(() => pickPhrases([howItWent, reason]), [howItWent, reason])
 
   const goBack = () => {
     if (step === 0) {
@@ -252,7 +248,6 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             before={before}
             growth={growth}
             wokeUp={wokeUp}
-            phrases={phrases}
             reply={reply}
             title={wokeUp ? "Your plant is awake again." : newStage ? STAGE_ARRIVAL[growth.stage] : copy.confirmTitle}
             subtitle={

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { AiLabel } from "@/components/AiLabel"
+import { LeafSpiral } from "@/components/LeafSpiral"
 import { PlantVisual } from "@/components/PlantVisual"
 import { Button } from "@/components/ui/button"
 import type { Growth } from "@/lib/growth"
@@ -18,8 +19,6 @@ interface ReflectionRitualProps {
   before: Growth
   growth: Growth
   wokeUp: boolean
-  /** short pieces of what they wrote */
-  phrases: string[]
   reply: ReflectResult | null
   title: string
   subtitle: string
@@ -34,10 +33,10 @@ const PLANT_SPRING = { type: "spring", stiffness: 70, damping: 17 } as const
 
 /**
  * Everything after "Finish check-in", on one open canvas. The same plant stays
- * on screen throughout: it takes in their words, rises to make room for the
- * reply, then settles back to show what changed.
+ * on screen throughout: leaves circle it while the AI thinks, it rises to make
+ * room for the reply, then settles back to show what changed.
  */
-export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, phrases, reply, title, subtitle, extra, onContinue, onExit }: ReflectionRitualProps) {
+export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, reply, title, subtitle, extra, onContinue, onExit }: ReflectionRitualProps) {
   const reduce = useReducedMotion() ?? false
   const done = phase === "done"
 
@@ -60,17 +59,22 @@ export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, phr
           className={"relative aspect-square shrink-0 " + (phase === "reply" ? "w-24 tall:w-28" : "w-64")}
         >
           <div className="halo breathe absolute -inset-[34%]" aria-hidden />
-          <PlantVisual
-            type={plantType}
-            growth={done ? growth : before}
-            animateIn={done && (growth.stage !== before.stage || wokeUp)}
-            growRoots={done}
-            reducedMotion={reduce}
-            className="relative h-full w-full"
-          />
-          <AnimatePresence>
-            {phase === "absorb" && <DriftingWords key="words" phrases={phrases} reduce={reduce} />}
-          </AnimatePresence>
+          {/* always drawn at 256px and scaled down, so everything around the plant shrinks with it */}
+          <div className={"absolute left-1/2 top-1/2 size-64 -translate-1/2 [perspective:560px] " + (phase === "reply" ? "scale-[0.375] tall:scale-[0.4375]" : "")}>
+            <div className="space-3d relative h-full w-full">
+              <PlantVisual
+                type={plantType}
+                growth={done ? growth : before}
+                animateIn={done && (growth.stage !== before.stage || wokeUp)}
+                growRoots={done}
+                reducedMotion={reduce}
+                className="relative h-full w-full"
+              />
+              <AnimatePresence>
+                {phase === "absorb" && <LeafSpiral key="leaves" type={plantType} young={before.stage === "seed"} reduce={reduce} />}
+              </AnimatePresence>
+            </div>
+          </div>
         </motion.div>
 
         <AnimatePresence mode="popLayout" initial={false}>
@@ -155,102 +159,5 @@ function Note({ reply, reduce }: { reply: ReflectResult; reduce: boolean }) {
         ))}
       </p>
     </div>
-  )
-}
-
-/** Where each phrase floats, in px from the middle of the plant. */
-const SPOTS = [
-  { x: -74, y: -178 },
-  { x: 72, y: -136 },
-  { x: -86, y: -92 },
-  { x: 98, y: -64 },
-  { x: 4, y: -226 },
-]
-/** The soil, in the same coordinates. */
-const SOIL = { x: 0, y: 54 }
-
-/** Seconds: one full round, the gap between phrases, and when a phrase lets go. */
-const ROUND = 5.2
-const GAP = 0.75
-const WORD_TIME = 2.5
-const LET_GO = 1.25
-const MOTE_TIME = 1.7
-const MOTES = 6
-
-const at = (x: number, y: number, scale = 1) => `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale})`
-
-/**
- * Their words drift near the plant, then dissolve into motes of light that
- * settle into the soil. Only opacity, blur and `transform` strings are animated,
- * which Motion hands to the browser's compositor, so it stays smooth.
- */
-function DriftingWords({ phrases, reduce }: { phrases: string[]; reduce: boolean }) {
-  return (
-    <motion.div className="absolute left-1/2 top-1/2" exit={{ opacity: 0, transition: { duration: 0.35 } }} aria-hidden>
-      {phrases.map((phrase, i) => {
-        const { x, y } = SPOTS[i % SPOTS.length]
-        const text = "heading absolute whitespace-nowrap text-[1.0625rem] italic text-foreground/75"
-        if (reduce) {
-          return (
-            <motion.span
-              key={phrase}
-              className={text}
-              style={{ transform: at(x, y) }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.8, delay: i * 0.15 }}
-            >
-              {phrase}
-            </motion.span>
-          )
-        }
-        const start = i * GAP
-        return (
-          <div key={phrase}>
-            <motion.span
-              className={text}
-              style={{ opacity: 0 }}
-              animate={{
-                opacity: [0, 1, 1, 0],
-                filter: ["blur(5px)", "blur(0px)", "blur(0px)", "blur(6px)"],
-                transform: [at(x, y + 10), at(x, y), at(x * 0.97, y + 6), at(x * 0.9, y + 20, 0.96)],
-              }}
-              transition={{ duration: WORD_TIME, times: [0, 0.2, 0.5, 0.82], delay: start, repeat: Infinity, repeatDelay: ROUND - WORD_TIME, ease: "easeInOut" }}
-            >
-              {phrase}
-            </motion.span>
-            {Array.from({ length: MOTES }, (_, m) => {
-              // Spread along the phrase, with a little fixed unevenness.
-              const from = x + (m / (MOTES - 1) - 0.5) * Math.min(phrase.length * 7.4, 130)
-              const jitter = ((i * 7 + m * 13) % 9) - 4
-              return (
-                <motion.span
-                  key={m}
-                  className={"absolute size-[5px] rounded-full " + (m % 3 === 2 ? "mote-dew" : "mote-light")}
-                  style={{ opacity: 0 }}
-                  animate={{
-                    opacity: [0, 1, 0.95, 0],
-                    transform: [
-                      at(from, y + 8 + jitter, 0.4),
-                      at(from + jitter * 1.6, y + 16 - jitter, 1.1),
-                      at(from * 0.42 + jitter * 2, (y + SOIL.y) / 2 + 12, 1),
-                      at(SOIL.x + jitter * 3.4, SOIL.y, 0.5),
-                    ],
-                  }}
-                  transition={{
-                    duration: MOTE_TIME,
-                    times: [0, 0.24, 0.62, 1],
-                    delay: start + LET_GO + m * 0.06,
-                    repeat: Infinity,
-                    repeatDelay: ROUND - MOTE_TIME,
-                    ease: "easeInOut",
-                  }}
-                />
-              )
-            })}
-          </div>
-        )
-      })}
-    </motion.div>
   )
 }

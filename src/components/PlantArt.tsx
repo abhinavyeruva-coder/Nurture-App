@@ -832,6 +832,27 @@ function SpeciesBody({ type, stage, animate }: { type: PlantType; stage: GrowthS
   }
 }
 
+/** A loose leaf from each species. `young` is the same for all, so a seed doesn't give away what it will be. */
+const LOOSE_LEAF: Record<PlantType | "young", { path: string; gradId: string; vein: string; veinColor: string }> = {
+  flower: { path: LEAF_TEARDROP, gradId: "fl-leaf", vein: "M0 -1.2 L0 -9", veinColor: "oklch(0.86 0.10 134)" },
+  succulent: { path: LEAF_FLESHY, gradId: "succ-leaf", vein: HL_FLESHY, veinColor: "oklch(0.88 0.05 158)" },
+  herb: { path: LEAF_OVAL, gradId: "herb-leaf", vein: "M0 -1.4 L0 -9.2", veinColor: "oklch(0.8 0.07 138)" },
+  sapling: { path: LEAF_TREE, gradId: "tree-leaf", vein: "M0 -1 L0 -6.6", veinColor: "oklch(0.78 0.1 142)" },
+  young: { path: LEAF_COT, gradId: "fl-leaf-young", vein: "M0 -0.8 L0 -4.4", veinColor: "oklch(0.9 0.08 134)" },
+}
+
+/** One leaf on its own, `height` px tall. Takes its color from the plant on screen. */
+export function LeafGlyph({ type, young, height }: { type: PlantType; young: boolean; height: number }) {
+  const { path, gradId, vein, veinColor } = LOOSE_LEAF[young ? "young" : type]
+  const tall = young ? 5.8 : type === "sapling" ? 7.9 : type === "succulent" ? 11.8 : 11
+  return (
+    <svg viewBox={`${-tall / 2} ${-tall} ${tall} ${tall}`} width={height} height={height} className="block overflow-visible">
+      <path d={path} fill={`url(#${gradId})`} />
+      <path d={vein} stroke={veinColor} strokeWidth={tall * 0.05} strokeLinecap="round" fill="none" opacity="0.6" />
+    </svg>
+  )
+}
+
 /**
  * Onboarding "choose your plant" picker — each plant at its best: fully grown,
  * with the roots and color that come from reflecting.
