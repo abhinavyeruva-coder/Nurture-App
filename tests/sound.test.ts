@@ -12,7 +12,7 @@ globalThis.setTimeout = ((run: () => void, ms?: number) => {
 function browser({ state = "running", saved = null as string | null, broken = false, blocked = false } = {}) {
   const log = { contexts: 0, started: 0, resumed: 0 }
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} })
-  const node = () => ({ gain: param(), frequency: param(), Q: param(), connect: (n: unknown) => n, start: () => log.started++, stop() {} })
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), pan: param(), connect: (n: unknown) => n, start: () => log.started++, stop() {} })
   class FakeContext {
     state = state
     sampleRate = 8000
@@ -31,6 +31,7 @@ function browser({ state = "running", saved = null as string | null, broken = fa
     createGain = node
     createBiquadFilter = node
     createConvolver = node
+    createStereoPanner = node
     createBufferSource = node
     createBuffer = (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) })
   }
@@ -100,4 +101,37 @@ test("a phone that refuses or has no audio stays quiet instead of failing", asyn
   const sound = await load()
   sound.wakeSound()
   sound.playWater()
+})
+
+test("every sound plays", async () => {
+  const names = ["playWater", "playChime", "playTick", "playPill", "playPlanting", "playRoots"] as const
+  for (const name of names) {
+    const log = browser()
+    const sound = await load()
+    sound.wakeSound()
+    sound[name]()
+    await settle()
+    assert.ok(log.started > 0, name)
+  }
+  const log = browser()
+  const sound = await load()
+  sound.wakeSound()
+  sound.playBreeze(-1)
+  sound.playRustle(false)
+  await settle()
+  assert.equal(log.started, 9)
+})
+
+test("light taps follow the same switch, and phones without them are fine", async () => {
+  browser()
+  const felt: unknown[] = []
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { vibrate: (p: unknown) => felt.push(p) } })
+  const sound = await load()
+  sound.buzz(8)
+  sound.setSoundOn(false)
+  sound.buzz(8)
+  assert.deepEqual(felt, [8])
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} })
+  sound.setSoundOn(true)
+  sound.buzz(8)
 })

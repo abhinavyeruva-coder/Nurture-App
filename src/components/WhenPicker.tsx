@@ -13,6 +13,7 @@ export function WhenPicker({ value, onChange, small = false }: { value: string; 
           <button
             key={opt}
             type="button"
+            data-tap="pill"
             aria-pressed={picked}
             onClick={() => onChange(opt)}
             className={

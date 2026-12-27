@@ -27,6 +27,8 @@ export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: 
 
   return (
     <motion.div
+      // no sounds here, not even a tick
+      data-tap="none"
       initial={{ opacity: 0, y: reduce ? 0 : 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}

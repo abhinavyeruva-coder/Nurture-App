@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { BackupProps } from "@/components/BackupPanel"
 import { InstallTip } from "@/components/InstallTip"
 import { Glide } from "@/components/Glide"
-import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SeedStage, SunBloom } from "@/components/PlantArt"
+import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SEED_LANDS, SeedStage, SunBloom } from "@/components/PlantArt"
 import { PlantVisual } from "@/components/PlantVisual"
 import { StepDots } from "@/components/StepDots"
 import { LAST_CARD, Walkthrough } from "@/components/Walkthrough"
@@ -16,6 +16,7 @@ import { SupportScreen } from "@/components/SupportScreen"
 import { EASE, stepMotion } from "@/lib/motion"
 import { formatTime, reminderTimeFor } from "@/lib/reminder"
 import { detectCrisis } from "@/lib/safety"
+import { buzz, playPlanting } from "@/lib/sound"
 import { saveReminder } from "@/lib/saveReminder"
 import { createProfile, type PlantType, type UserProfile } from "@/lib/profile"
 
@@ -284,6 +285,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                     <button
                       key={opt.id}
                       type="button"
+                      data-tap="pill"
                       onClick={() => setPlant(opt.id)}
                       aria-pressed={selected}
                       className={
@@ -409,6 +411,17 @@ function PlantingMoment({ name, habit, remindFor, onStart }: {
       return
     }
     const t = setTimeout(() => setRevealed(true), 1800)
+    return () => clearTimeout(t)
+  }, [reduce])
+
+  useEffect(() => {
+    const t = setTimeout(
+      () => {
+        playPlanting()
+        buzz(14)
+      },
+      reduce ? 0 : SEED_LANDS * 1000,
+    )
     return () => clearTimeout(t)
   }, [reduce])
 

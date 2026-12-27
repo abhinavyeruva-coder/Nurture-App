@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { useReducedMotion } from "motion/react"
+import { motion, useReducedMotion } from "motion/react"
 import { ArrowLeft, Check, PenLine } from "lucide-react"
 import { FocusWords } from "@/components/FocusWords"
+import { GroundShadow, PlantDefs, PlantStageBody, PremiumPot } from "@/components/PlantArt"
 import { PlantVisual } from "@/components/PlantVisual"
 import { StepDots } from "@/components/StepDots"
+import { ON_SHELF, SunlitShelf } from "@/components/SunlitShelf"
 import { Button } from "@/components/ui/button"
+import { playBreeze } from "@/lib/sound"
 
 interface CardProps {
   /** true from the first time the card is on screen */
@@ -16,6 +19,7 @@ const CARDS: { title: string; copy: string; Visual: (props: CardProps) => ReactN
   { title: "One habit, one plant", copy: "Pick one habit. Showing up each day grows your plant.", Visual: Growing },
   { title: "Honesty grows roots", copy: "Missed a day? No shame. Reflecting honestly still deepens your roots.", Visual: Rooting },
   { title: "An AI friend who remembers", copy: "A quiet AI friend checks in with you, spots your patterns, and keeps you honest.", Visual: Remembering },
+  { title: "A greenhouse to fill", copy: "At full bloom (Day\u00a031), your plant moves to your sunlit shelf, and you start your next habit.", Visual: Graduating },
 ]
 export const LAST_CARD = CARDS.length - 1
 
@@ -28,7 +32,7 @@ interface WalkthroughProps {
 }
 
 /**
- * How Nurture works, in three cards. Swiping is the browser's own scroll
+ * How Nurture works, in four cards. Swiping is the browser's own scroll
  * snapping, so it feels like the rest of the phone. Each picture plays once,
  * the first time it's seen.
  */
@@ -41,6 +45,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
   const heading = useRef<number | null>(null)
 
   const show = (i: number) => {
+    if (i !== index) playBreeze(i > index ? 1 : -1)
     setIndex(i)
     setSeen((s) => Math.max(s, i))
   }
@@ -103,7 +108,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
             </div>
             <div className="mt-8 min-h-36">
               <h2 className="heading text-[1.75rem] leading-tight text-foreground">{title}</h2>
-              <p className="mx-auto mt-3 max-w-[19rem] text-base leading-relaxed text-pretty text-muted-foreground">{copy}</p>
+              <p className="mx-auto mt-3 max-w-[19rem] text-base leading-relaxed text-balance text-muted-foreground">{copy}</p>
             </div>
           </section>
         ))}
@@ -215,5 +220,35 @@ function Remembering({ play, reduce }: CardProps) {
         </p>
       </figure>
     </div>
+  )
+}
+
+/** A finished plant is set down on the shelf, and gets the label it'll have there. */
+function Graduating({ play, reduce }: CardProps) {
+  const settled = useAfter(play, 1150, reduce)
+  const lifted = reduce ? { opacity: 0 } : { opacity: 0, transform: "translate(-38%, -20%) rotate(-7deg)" }
+  const placed = reduce ? { opacity: 1 } : { opacity: 1, transform: "translate(0%, 0%) rotate(0deg)" }
+  return (
+    <>
+      <SunlitShelf className="w-[min(100%,calc(var(--app-height,100dvh)*0.355))]">
+        <motion.div
+          className={ON_SHELF + " origin-bottom"}
+          initial={lifted}
+          animate={play ? placed : lifted}
+          transition={{ type: "spring", stiffness: 58, damping: 12.5, delay: reduce ? 0 : 0.4, opacity: { duration: 0.35, delay: reduce ? 0 : 0.4 } }}
+        >
+          <svg viewBox="0 0 64 66" className="block w-full overflow-visible" aria-hidden>
+            <PlantDefs reflections={15} />
+            <GroundShadow />
+            <PremiumPot reflections={15} />
+            <PlantStageBody type="flower" stage="flowering" animate={false} />
+          </svg>
+        </motion.div>
+      </SunlitShelf>
+      <div className={"transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none " + (settled ? "" : "translate-y-1.5 opacity-0")}>
+        <p className="heading text-base leading-tight text-foreground">Read before bed</p>
+        <p className="mt-0.5 text-[0.8125rem] tabular-nums text-muted-foreground">31 days</p>
+      </div>
+    </>
   )
 }

@@ -506,6 +506,8 @@ const SEED = "M0.5 -5.1 C1.3 -3.5 3.5 -1.7 3.5 1.1 C3.5 3.3 2 4.6 0 4.6 C-2 4.6 
 
 /** Seconds before the seed falls, once the screen has settled. */
 const DROP_DELAY = 0.35
+/** Seconds until it hits the soil. */
+export const SEED_LANDS = DROP_DELAY + 0.48
 
 /** `drop` plays the planting: the seed falls in from above, then soil closes over it. */
 export function SeedStage({ animate, drop = false }: { animate: boolean; drop?: boolean }) {
@@ -552,7 +554,7 @@ export function SeedStage({ animate, drop = false }: { animate: boolean; drop?: 
       </On>
       <On layer="ground">
         {/* soil heaped against the front of it */}
-        {drop && animate && <SoilPuff delay={DROP_DELAY + 0.48} />}
+        {drop && animate && <SoilPuff delay={SEED_LANDS} />}
         <motion.g
           style={FROM_BASE}
           initial={drop && animate ? { scaleY: 0, opacity: 0 } : false}

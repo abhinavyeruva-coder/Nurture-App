@@ -10,7 +10,7 @@ import type { Growth } from "@/lib/growth"
 import { EASE } from "@/lib/motion"
 import type { PlantType } from "@/lib/profile"
 import type { ReflectResult } from "@/lib/reflect"
-import { playChime, playWater, wakeSound } from "@/lib/sound"
+import { buzz, playChime, playRoots, playWater } from "@/lib/sound"
 
 /** absorb: waiting on the AI · reply: reading it · done: the plant's answer */
 export type RitualPhase = "absorb" | "reply" | "done"
@@ -58,14 +58,27 @@ export function ReflectionRitual({ phase, plantType, didHabit, before, growth, w
   // Heard as they're seen: each drop as it lands, then the chime as the new plant comes up.
   useEffect(() => {
     if (!done || !didHabit) return
-    const t = setTimeout(() => playWater(reduce ? [0] : DROP_GAPS), reduce ? 0 : (ARRIVE + FALL) * 1000)
+    const t = setTimeout(
+      () => {
+        playWater(reduce ? [0] : DROP_GAPS)
+        buzz(10)
+      },
+      reduce ? 0 : (ARRIVE + FALL) * 1000,
+    )
     return () => clearTimeout(t)
   }, [done, didHabit, reduce])
   useEffect(() => {
     if (!changed || !newPlant) return
-    const t = setTimeout(playChime, 350)
+    const t = setTimeout(() => {
+      playChime()
+      buzz([10, 70, 16])
+    }, 350)
     return () => clearTimeout(t)
   }, [changed, newPlant])
+  // A No gets something just as warm: a low hum while the light goes down the roots.
+  useEffect(() => {
+    if (changed && !didHabit) playRoots()
+  }, [changed, didHabit])
 
   return (
     <motion.div
@@ -143,11 +156,7 @@ export function ReflectionRitual({ phase, plantType, didHabit, before, growth, w
           >
             <Button
               size="cta"
-              onClick={() => {
-                if (done) return onExit()
-                wakeSound()
-                onContinue()
-              }}
+              onClick={done ? onExit : onContinue}
             >
               {done ? "Back to Home" : "Continue"}
             </Button>

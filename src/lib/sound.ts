@@ -7,7 +7,7 @@ const STORAGE_KEY = "nurture_sound"
 /** Sounds asked for before the browser allowed any are dropped if they'd come this late (ms). */
 const TOO_LATE = 400
 /** Lets the phone switch its audio off once things go quiet (ms). */
-const IDLE = 8000
+const IDLE = 20_000
 
 /** On until they turn it off. Kept per device, not with the plant. */
 export function soundOn(): boolean {
@@ -49,10 +49,24 @@ export function wakeSound(): void {
     }
     const { ctx } = player
     if (ctx.state !== "running") ctx.resume().catch(() => {})
-    clearTimeout(idle)
-    idle = setTimeout(() => ctx.suspend().catch(() => {}), IDLE)
+    restLater(ctx)
   } catch {
     // No Web Audio here.
+  }
+}
+
+function restLater(ctx: AudioContext): void {
+  clearTimeout(idle)
+  idle = setTimeout(() => ctx.suspend().catch(() => {}), IDLE)
+}
+
+/** A light tap from phones that can (Android; iPhones don't allow it on the web). Follows the same switch. */
+export function buzz(pattern: number | number[]): void {
+  if (!soundOn()) return
+  try {
+    navigator.vibrate?.(pattern)
+  } catch {
+    // Not here.
   }
 }
 
@@ -60,6 +74,7 @@ function play(sound: (ctx: BaseAudioContext, out: AudioNode, at: number) => void
   if (!player || !soundOn()) return
   const { ctx, out } = player
   const asked = performance.now()
+  restLater(ctx)
   ctx
     .resume()
     .then(() => {
@@ -76,8 +91,18 @@ export const playRustle = (awake: boolean) =>
     rustle(ctx, out, at)
     if (awake) note(ctx, out, at + 0.05, NOTES[Math.floor(Math.random() * NOTES.length)], 0.03)
   })
-/** Three rising notes for a new stage. */
+/** Rising notes over a warm chord, for a new stage. */
 export const playChime = () => play(chime)
+/** Under every button. Meant to be felt more than heard. */
+export const playTick = () => play(tick)
+/** A highlight gliding to another choice: a knuckle on wood, and a leaf brushing by. */
+export const playPill = () => play(pill)
+/** Turning a card, like a breeze through paper. `way` is 1 going forward and -1 going back. */
+export const playBreeze = (way: 1 | -1) => play((ctx, out, at) => breeze(ctx, out, at, way))
+/** The seed landing in the pot, then a warm note as the soil closes over it. */
+export const playPlanting = () => play(planting)
+/** Roots reaching down after a No: a low, warm hum with a little light in it. */
+export const playRoots = () => play(roots)
 
 /** A pentatonic scale, so any two notes sit well together. */
 const NOTES = [392, 440, 523.25, 587.33]
@@ -115,7 +140,60 @@ export function rustle(ctx: BaseAudioContext, out: AudioNode, at: number) {
 }
 
 export function chime(ctx: BaseAudioContext, out: AudioNode, at: number) {
-  ;[392, 523.25, 659.25].forEach((pitch, i) => note(ctx, out, at + [0, 0.13, 0.29][i], pitch, 0.05))
+  for (const pitch of [196, 261.63, 329.63]) tone(ctx, out, at, 0.014, 0.35, 2.2).frequency.value = pitch
+  ;[392, 523.25, 659.25, 783.99].forEach((pitch, i) => note(ctx, out, at + [0, 0.13, 0.29, 0.5][i], pitch, 0.05 - i * 0.004))
+}
+
+export function tick(ctx: BaseAudioContext, out: AudioNode, at: number) {
+  slide(tone(ctx, out, at, 0.032, 0.002, 0.04), at, 780, 520, 0.03)
+}
+
+export function pill(ctx: BaseAudioContext, out: AudioNode, at: number) {
+  slide(tone(ctx, out, at, 0.05, 0.003, 0.075), at, 410, 300, 0.05)
+  tone(ctx, out, at, 0.012, 0.002, 0.03).frequency.value = 1130
+  air(ctx, out, at + 0.02, { loud: 0.03, attack: 0.07, length: 0.24, from: 1500, to: 2300 })
+}
+
+export function breeze(ctx: BaseAudioContext, out: AudioNode, at: number, way: 1 | -1) {
+  const pan = ctx.createStereoPanner()
+  // passes from one ear to the other, the way the card went
+  pan.pan.setValueAtTime(0.45 * way, at)
+  pan.pan.linearRampToValueAtTime(-0.45 * way, at + 0.4)
+  pan.connect(out)
+  air(ctx, pan, at, { loud: 0.085, attack: 0.15, length: 0.46, from: 520, to: 1250 })
+}
+
+export function planting(ctx: BaseAudioContext, out: AudioNode, at: number) {
+  // the low part gives it weight; the higher one is what a phone's speaker can play
+  slide(tone(ctx, out, at, 0.17, 0.005, 0.24), at, 165, 78, 0.16)
+  slide(tone(ctx, out, at, 0.09, 0.004, 0.13), at, 330, 190, 0.1)
+  air(ctx, out, at, { loud: 0.09, attack: 0.008, length: 0.16, from: 620, to: 340 })
+  note(ctx, out, at + 0.5, 392, 0.045)
+  note(ctx, out, at + 0.64, 587.33, 0.028)
+}
+
+export function roots(ctx: BaseAudioContext, out: AudioNode, at: number) {
+  // two notes a hair apart, so it slowly breathes
+  for (const [pitch, loud] of [[196, 0.04], [197.1, 0.032], [293.66, 0.026], [392, 0.014]]) tone(ctx, out, at, loud, 0.7, 2.9).frequency.value = pitch
+  ;[587.33, 783.99, 880].forEach((pitch, i) => tone(ctx, out, at + 0.55 + i * 0.32, 0.0075, 0.22, 1.3).frequency.setValueAtTime(pitch, at))
+}
+
+function slide(osc: OscillatorNode, at: number, from: number, to: number, time: number) {
+  osc.frequency.setValueAtTime(from, at)
+  osc.frequency.exponentialRampToValueAtTime(to, at + time)
+}
+
+/** A breath of filtered noise that drifts from one pitch to another. */
+function air(ctx: BaseAudioContext, out: AudioNode, at: number, { loud, attack, length, from, to }: { loud: number; attack: number; length: number; from: number; to: number }) {
+  const source = ctx.createBufferSource()
+  source.buffer = hiss(ctx, length + 0.1, () => 1)
+  const band = ctx.createBiquadFilter()
+  band.type = "bandpass"
+  band.Q.value = 0.7
+  band.frequency.setValueAtTime(from, at)
+  band.frequency.exponentialRampToValueAtTime(to, at + length * 0.7)
+  source.connect(band).connect(swell(ctx, out, at, loud, attack, length))
+  source.start(at)
 }
 
 /** Something like a wooden thumb piano. */

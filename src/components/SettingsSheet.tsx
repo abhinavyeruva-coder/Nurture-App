@@ -206,13 +206,13 @@ function Reminder({ when }: { when: string }) {
 function SoundRow() {
   const [on, setOn] = useState(soundOn)
   return (
-    <label className="press flex min-h-16 w-full cursor-pointer items-center gap-4 px-5 py-3 text-left hover:bg-foreground/[0.03]">
+    <label data-tap="none" className="press flex min-h-16 w-full cursor-pointer items-center gap-4 px-5 py-3 text-left hover:bg-foreground/[0.03]">
       <span className="text-primary [&_svg]:size-5" aria-hidden>
         <Volume2 />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-base font-medium text-foreground">Sound effects</span>
-        <span className="block truncate text-sm text-muted-foreground">Soft water, leaves and chimes</span>
+        <span className="block truncate text-sm text-muted-foreground">Water, leaves and soft chimes</span>
       </span>
       <Toggle
         checked={on}

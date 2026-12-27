@@ -3,7 +3,7 @@ import { AnimatePresence, animate as play, motion } from "motion/react"
 import { PlantLayerProvider, PlantStageBody, SoilPuff, type PlantLayer } from "@/components/PlantArt"
 import type { Growth, GrowthStage } from "@/lib/growth"
 import type { PlantType } from "@/lib/profile"
-import { playRustle, wakeSound } from "@/lib/sound"
+import { buzz, playRustle } from "@/lib/sound"
 
 /** Percent down the picture: the soil line, and where the leaves hang from. */
 const SOIL = 72
@@ -83,8 +83,8 @@ export function LivingPlant({ type, growth: { stage, dormant }, animateIn, tappa
 
   /** Swings away from the finger and settles. Starts from wherever it is, so quick taps never jump. */
   const rustle = (e: MouseEvent<HTMLButtonElement>) => {
-    wakeSound()
     playRustle(!dormant)
+    buzz(8)
     const box = e.currentTarget.getBoundingClientRect()
     // a keyboard press has no position, so it swings right
     const side = e.detail > 0 && e.clientX > box.left + box.width / 2 ? -1 : 1
@@ -174,6 +174,7 @@ export function LivingPlant({ type, growth: { stage, dormant }, animateIn, tappa
           {/* no press effect of its own: the plant is the feedback */}
           <button
             type="button"
+            data-tap="none"
             aria-label={dormant ? "Nudge your resting plant" : "Say hello to your plant"}
             onClick={rustle}
             className="absolute inset-x-[10%] inset-y-0 rounded-[2.5rem] outline-none focus-visible:ring-2 focus-visible:ring-ring"
