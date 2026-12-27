@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { toDateKey, type CheckInRecord } from "../src/lib/checkins.ts"
-import { dayPartOf, findPatterns, untilPatterns } from "../src/lib/patterns.ts"
+import { canLookBack, dayPartOf, findPatterns, untilPatterns } from "../src/lib/patterns.ts"
 
 /** One check-in a day from Monday, June 1, 2026: y = yes, n = no, . = nothing. */
 function days(pattern: string, extra: Partial<CheckInRecord> = {}): CheckInRecord[] {
@@ -51,4 +51,10 @@ test("time of day needs a clear majority of check-ins that saved an hour", () =>
   assert.equal(findPatterns([...days("yyyy", { hour: 8 }), ...days(".....yyyyy")])?.dayPart, null)
   assert.equal(findPatterns([...days("yyy", { hour: 8 }), ...days("....yyy", { hour: 14 })])?.dayPart, null)
   assert.deepEqual([3, 4, 11, 12, 16, 17, 23].map(dayPartOf), ["Evening", "Morning", "Morning", "Afternoon", "Afternoon", "Evening", "Evening"])
+})
+
+test("Then vs. Now waits two weeks, and for a plant that has changed", () => {
+  assert.equal(canLookBack(13, { stage: "sapling" }), false)
+  assert.equal(canLookBack(14, { stage: "sprout" }), true)
+  assert.equal(canLookBack(40, { stage: "seed" }), false)
 })

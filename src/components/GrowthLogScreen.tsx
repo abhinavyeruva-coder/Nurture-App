@@ -4,7 +4,9 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
 import { AiLabel } from "@/components/AiLabel"
 import { BottomSheet } from "@/components/BottomSheet"
 import { PatternsSection } from "@/components/PatternsSection"
+import type { Growth } from "@/lib/growth"
 import { EASE } from "@/lib/motion"
+import type { PlantType } from "@/lib/profile"
 import {
   type CheckInRecord,
   toDateKey,
@@ -16,6 +18,12 @@ interface GrowthLogScreenProps {
   when: string
   why: string
   entries: CheckInRecord[]
+  plant: PlantType
+  /** the plant as of `today` */
+  growth: Growth
+  journeyDay: number
+  /** a greenhouse plant, looked back on */
+  finished?: boolean
   /** today's date key; for a greenhouse plant, the day it was harvested */
   today: string
   onBack: () => void
@@ -40,7 +48,7 @@ function formatLongDate(key: string): string {
   })
 }
 
-export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }: GrowthLogScreenProps) {
+export function GrowthLogScreen({ goalName, when, why, entries, plant, growth, journeyDay, finished = false, today, onBack }: GrowthLogScreenProps) {
   // First day of the month currently in view; starts on the month containing today.
   const [viewMonth, setViewMonth] = useState(() => {
     const now = fromDateKey(today)
@@ -221,7 +229,7 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
         .
       </p>
 
-      <PatternsSection checkIns={entries} when={when} why={why} />
+      <PatternsSection checkIns={entries} when={when} why={why} plant={plant} growth={growth} journeyDay={journeyDay} finished={finished} />
 
       <BottomSheet
         open={selected !== undefined}

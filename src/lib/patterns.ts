@@ -1,12 +1,14 @@
 // The calm insights under the Growth Log calendar. Only things the check-ins
 // really show: when there isn't enough to go on, these say so instead of guessing.
 import { daysBetween, fromDateKey, type CheckInRecord } from "./checkins"
-import { ROOT_LEVELS } from "./growth"
+import { ROOT_LEVELS, type Growth } from "./growth"
 
 export const PATTERNS_UNLOCK_AT = 5
 /** Two of every weekday, so a strong day isn't just an accident of the calendar. */
 const WEEKDAY_MIN_DAYS = 14
 const TIMING_MIN_CHECKINS = 5
+/** The day of the journey "Then vs. Now" can first show. */
+export const LOOK_BACK_AT = 14
 /** Weekdays this close together (as a share of weeks) count as the same. */
 const STEADY_WITHIN = 0.25
 
@@ -26,6 +28,11 @@ export interface Patterns {
 /** Check-ins still needed before patterns show. */
 export function untilPatterns(checkIns: CheckInRecord[]): number {
   return Math.max(0, PATTERNS_UNLOCK_AT - checkIns.length)
+}
+
+/** Two weeks in, and only once the plant really looks different from the seed it was. */
+export function canLookBack(journeyDay: number, { stage }: Pick<Growth, "stage">): boolean {
+  return journeyDay >= LOOK_BACK_AT && stage !== "seed"
 }
 
 export function dayPartOf(hour: number): DayPart {

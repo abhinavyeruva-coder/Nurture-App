@@ -140,7 +140,17 @@ function App() {
 
         {profile && screen === "log" && (
           <motion.div key="log" {...screenMotion}>
-            <GrowthLogScreen goalName={profile.habit} when={profile.when} why={profile.whyItMatters} entries={profile.checkIns} today={today} onBack={() => setScreen("home")} />
+            <GrowthLogScreen
+              goalName={profile.habit}
+              when={profile.when}
+              why={profile.whyItMatters}
+              entries={profile.checkIns}
+              plant={profile.plant}
+              growth={growth}
+              journeyDay={journeyDayOn(profile, today)}
+              today={today}
+              onBack={() => setScreen("home")}
+            />
           </motion.div>
         )}
 
@@ -181,6 +191,10 @@ function App() {
               when={archived.when}
               why={archived.whyItMatters}
               entries={archived.checkIns}
+              plant={archived.plant}
+              growth={growthOn(archived.checkIns, archived.harvestedOn)}
+              journeyDay={journeyDayOn({ onboardedAt: archived.plantedAt }, archived.harvestedOn)}
+              finished
               today={archived.harvestedOn}
               onBack={() => setScreen("greenhouse")}
             />

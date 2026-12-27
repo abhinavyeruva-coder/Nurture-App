@@ -99,7 +99,7 @@ function keepPrivate(text: string): string {
 }
 
 /** What day of the journey `dateKey` is, counting onboarding day as 1. */
-export function journeyDayOn(profile: UserProfile, dateKey: string): number {
+export function journeyDayOn(profile: Pick<UserProfile, "onboardedAt">, dateKey: string): number {
   return Math.max(1, daysBetween(toDateKey(new Date(profile.onboardedAt)), dateKey) + 1)
 }
 

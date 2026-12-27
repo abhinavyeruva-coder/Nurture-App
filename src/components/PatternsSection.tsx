@@ -1,8 +1,10 @@
 import type { ReactNode } from "react"
 import { CalendarHeart, Clock, Sprout, Sun } from "lucide-react"
+import { ThenAndNow } from "@/components/ThenAndNow"
 import type { CheckInRecord } from "@/lib/checkins"
-import { ROOT_LEVELS } from "@/lib/growth"
-import { findPatterns, untilPatterns, type Patterns } from "@/lib/patterns"
+import { ROOT_LEVELS, type Growth } from "@/lib/growth"
+import { canLookBack, findPatterns, untilPatterns, type Patterns } from "@/lib/patterns"
+import type { PlantType } from "@/lib/profile"
 import { detectCrisis } from "@/lib/safety"
 
 const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"]
@@ -15,12 +17,21 @@ interface PatternsSectionProps {
   /** the time of day they picked */
   when: string
   why: string
+  plant: PlantType
+  /** the plant as of the last day shown */
+  growth: Growth
+  journeyDay: number
+  /** a greenhouse plant, looked back on */
+  finished: boolean
 }
 
 /** What the check-ins add up to, in a few plain sentences. */
-export function PatternsSection({ checkIns, when, why }: PatternsSectionProps) {
+export function PatternsSection({ checkIns, when, why, plant, growth, journeyDay, finished }: PatternsSectionProps) {
   const patterns = findPatterns(checkIns)
   const left = untilPatterns(checkIns)
+  // never quote back words that worried us
+  const reason = why.trim() && !detectCrisis(why) ? why.trim() : null
+  const lookBack = patterns !== null && canLookBack(journeyDay, growth)
 
   return (
     <section className="mt-10" aria-labelledby="patterns-title">
@@ -62,11 +73,13 @@ export function PatternsSection({ checkIns, when, why }: PatternsSectionProps) {
         </p>
       )}
 
-      {/* never quote back words that worried us */}
-      {why.trim() && !detectCrisis(why) && (
+      {lookBack && <ThenAndNow plant={plant} growth={growth} journeyDay={journeyDay} why={reason} finished={finished} />}
+
+      {/* the card above has it too */}
+      {reason && !lookBack && (
         <figure className="mt-8 px-3 text-center">
           <figcaption className="eyebrow">Why you started</figcaption>
-          <blockquote className="heading mt-2 select-text text-xl leading-snug italic text-foreground/85">“{why.trim()}”</blockquote>
+          <blockquote className="heading mt-2 select-text text-xl leading-snug italic text-foreground/85">“{reason}”</blockquote>
         </figure>
       )}
     </section>
