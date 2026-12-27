@@ -9,10 +9,17 @@
 /* while the on-screen keyboard is open — see useKeyboard.ts */
 @custom-variant keyboard (&:is(html[data-keyboard] *));
 
-/* screens tall enough that nothing has to scroll */
-@custom-variant tall (@media (min-height: 780px));
+/* big screens, where the app sits in a frame beside a short pitch — see AppFrame.tsx and lib/frame.ts */
+@custom-variant desk (@media (min-width: 768px) and (min-height: 600px));
 
-/* full screen, or what's left above the keyboard */
+/* tall enough that nothing has to scroll; the frame loses some height to the space around it */
+@custom-variant tall {
+  @media (min-height: 780px) and (max-width: 767.98px), (min-height: 844px) {
+    @slot;
+  }
+}
+
+/* full screen, what's left above the keyboard, or the height of the frame on a big screen */
 @utility min-h-app {
   min-height: var(--app-height, 100dvh);
 }
@@ -126,6 +133,7 @@
     --shadow-raised: inset 0 1px 0 oklch(1 0 0 / 0.75), 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.4 0.06 70 / 0.05), 0 10px 28px -12px oklch(0.4 0.06 70 / 0.16);
     --shadow-well: inset 0 1px 2px oklch(0.4 0.06 70 / 0.07), 0 0 0 1px var(--hairline);
     --shadow-lift: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0.25 0.05 150 / 0.2), 0 12px 24px -12px oklch(0.25 0.06 150 / 0.5);
+    --shadow-frame: 0 0 0 1px var(--hairline), 0 0 0 9px var(--card), 0 0 0 10px var(--hairline), 0 40px 80px -32px oklch(0.35 0.05 80 / 0.38);
     --shadow-sheet: 0 0 0 1px var(--hairline), 0 -16px 48px -16px oklch(0.35 0.05 80 / 0.28);
     --color-clay: var(--clay);
     --radius-sm: calc(var(--radius) * 0.6);
@@ -184,6 +192,10 @@
     --chart-5: oklch(0.4 0.05 150);
 
     --radius: 1.1rem;
+
+    @variant desk {
+        --app-height: min(100dvh - 4rem, 860px);
+    }
 
     --sidebar: oklch(0.94 0.018 86);
     --sidebar-foreground: oklch(0.22 0.035 145);

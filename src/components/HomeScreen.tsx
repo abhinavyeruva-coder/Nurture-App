@@ -136,7 +136,7 @@ export function HomeScreen({
 
         {/* the plant stands on the page itself, with nothing boxed around it */}
         <motion.section className="flex flex-1 flex-col items-center justify-center py-4" {...reveal(0.15, true)}>
-          <div className={"relative aspect-square " + (notice ? "h-[clamp(9rem,27dvh,16rem)]" : "h-[clamp(10rem,33dvh,19rem)]")}>
+          <div className={"relative aspect-square " + (notice ? "h-[clamp(9rem,calc(var(--app-height,100dvh)*0.27),16rem)]" : "h-[clamp(10rem,calc(var(--app-height,100dvh)*0.33),19rem)]")}>
             <div className={"halo breathe absolute -inset-[16%] " + (growth.dormant ? "saturate-50" : "")} aria-hidden />
             <PlantVisual
               type={plantType}

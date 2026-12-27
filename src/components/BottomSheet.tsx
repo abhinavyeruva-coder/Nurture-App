@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInf
 import { ArrowLeft, X } from "lucide-react"
 import { Dialog } from "radix-ui"
 import { Button } from "@/components/ui/button"
+import { useSheetContainer } from "@/lib/frame"
 
 /** How far (px) or how fast (px/s) a downward swipe has to go to close the sheet. */
 const CLOSE_DISTANCE = 110
@@ -31,6 +32,7 @@ interface BottomSheetProps {
 export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, children, footer, onBack, trigger }: BottomSheetProps) {
   const reduce = useReducedMotion() ?? false
   const drag = useDragControls()
+  const container = useSheetContainer()
   const body = useRef<HTMLDivElement>(null)
   // Content taller than the sheet has to scroll, so there only the top drags.
   const [scrolls, setScrolls] = useState(false)
@@ -63,7 +65,7 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <AnimatePresence>
         {open && (
-          <Dialog.Portal forceMount>
+          <Dialog.Portal forceMount container={container}>
             <Dialog.Overlay asChild forceMount>
               <motion.div
                 className="fixed inset-0 z-40 bg-foreground/25 backdrop-blur-[2px]"
@@ -95,7 +97,7 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                 animate={reduce ? { opacity: 1 } : { y: 0 }}
                 exit={reduce ? { opacity: 0 } : { y: "100%" }}
                 transition={reduce ? { duration: 0.2 } : { type: "spring", stiffness: 320, damping: 34 }}
-                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(var(--app-height,100dvh)*0.88)] keyboard:bottom-[calc(100dvh-var(--app-height,100dvh))] keyboard:max-h-[calc(var(--app-height,100dvh)*0.96)] w-full max-w-[420px] flex-col rounded-t-[2rem] bg-card shadow-sheet outline-none"
+                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(var(--app-height,100dvh)*0.88)] keyboard:bottom-[calc(100dvh-var(--app-height,100dvh))] desk:keyboard:bottom-0 keyboard:max-h-[calc(var(--app-height,100dvh)*0.96)] w-full max-w-[420px] flex-col rounded-t-[2rem] bg-card shadow-sheet outline-none"
               >
                 <div className="touch-none px-6 pb-4 pt-3">
                   <div className="mx-auto mb-5 h-1 w-9 rounded-full bg-foreground/15" aria-hidden />

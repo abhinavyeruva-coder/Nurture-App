@@ -21,6 +21,8 @@ interface PlantVisualProps {
   animateIn?: boolean
   /** draws the roots in slowly — used after a check-in */
   growRoots?: boolean
+  /** full leaf color whatever the reflections, for plants that aren't the user's own */
+  vivid?: boolean
   /** skip all entrance/pulse animation (prefers-reduced-motion) */
   reducedMotion?: boolean
   className?: string
@@ -39,7 +41,7 @@ function describe(type: PlantType, { stage, reflections, dormant }: PlantVisualP
 }
 
 /** The user's own plant: soft shadows, warm sun glow, and a pot you can see into. */
-export function PlantVisual({ type, growth, animateIn = false, growRoots = false, reducedMotion = false, className }: PlantVisualProps) {
+export function PlantVisual({ type, growth, animateIn = false, growRoots = false, vivid = false, reducedMotion = false, className }: PlantVisualProps) {
   const { stage, reflections, dormant } = growth
   const glow = useAnimationControls()
   const pulsed = useRef(false)
@@ -57,7 +59,7 @@ export function PlantVisual({ type, growth, animateIn = false, growRoots = false
   return (
     <div className={cn("relative flex items-end justify-center", className)}>
       <svg viewBox="0 0 64 66" className="h-full w-full overflow-visible" role="img" aria-label={describe(type, growth)}>
-        <PlantDefs reflections={reflections} dormant={dormant} />
+        <PlantDefs reflections={vivid ? 15 : reflections} dormant={dormant} />
         <motion.ellipse {...PLANT_GLOW} fill="url(#pl-sun)" initial={{ opacity: glowOpacity }} animate={glow} />
         <GroundShadow />
         <PremiumPot reflections={reflections} growRoots={growRoots && !reducedMotion} />

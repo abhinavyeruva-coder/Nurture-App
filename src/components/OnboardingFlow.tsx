@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ArrowLeft, Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,8 @@ import { formatTime, reminderTimeFor } from "@/lib/reminder"
 import { detectCrisis } from "@/lib/safety"
 import { saveReminder } from "@/lib/saveReminder"
 import { WHEN_OPTIONS, createProfile, type PlantType, type UserProfile } from "@/lib/profile"
+
+const PeekSheet = lazy(() => import("@/components/PeekSheet"))
 
 interface OnboardingFlowProps {
   onComplete: (profile: UserProfile) => void
@@ -147,9 +149,9 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
             className="flex flex-1 flex-col"
           >
             <div className="flex flex-1 flex-col items-center justify-center text-center">
-              <div className="relative aspect-square h-[clamp(9rem,30dvh,16rem)]">
+              <div className="relative aspect-square h-[clamp(9rem,calc(var(--app-height,100dvh)*0.3),16rem)]">
                 <div className="halo breathe absolute -inset-[24%]" aria-hidden />
-                <PlantVisual type="flower" growth={{ stage: "sprout", reflections: 3, dormant: false }} className="relative h-full w-full" />
+                <PlantVisual type="flower" growth={{ stage: "sprout", reflections: 3, dormant: false }} vivid className="relative h-full w-full" />
               </div>
               <h1 className="heading mt-8 text-[2.25rem] leading-[1.1] text-foreground">Welcome to Nurture.</h1>
               <p className="mt-3 text-base text-muted-foreground">Let's plant your first seed.</p>
@@ -158,6 +160,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
             <Button size="cta" onClick={next}>
               Get started
             </Button>
+            <PeekLink onStart={next} />
             <PrivacyLink backup={{ profile: null, onRestore }}>Your data and backups</PrivacyLink>
           </motion.div>
         )}
@@ -330,6 +333,39 @@ function PrivacyLink({ children, backup }: { children: string; backup?: BackupPr
   )
 }
 
+/** For people who want to see where this goes first. */
+function PeekLink({ onStart }: { onStart: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [used, setUsed] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setUsed(true)
+          setOpen(true)
+        }}
+        className="press mx-auto mt-2 min-h-11 px-4 text-sm font-semibold text-primary"
+      >
+        Preview a 21-day plant
+      </button>
+      {used && (
+        <Suspense>
+          <PeekSheet
+            open={open}
+            onOpenChange={setOpen}
+            onStart={() => {
+              setOpen(false)
+              onStart()
+            }}
+          />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
 /** One optional tap at the end of onboarding. Changing it later lives in Settings. */
 function ReminderLink({ when, disabled }: { when: string; disabled: boolean }) {
   const [added, setAdded] = useState(false)
@@ -381,7 +417,7 @@ function PlantingMoment({ name, habit, remindFor, onStart }: {
     <div className="flex flex-1 flex-col text-center">
       <div className="flex flex-1 flex-col items-center justify-center gap-7">
         {/* the same pot that's waiting on Home, so it feels like one plant */}
-        <div className="relative aspect-square h-[clamp(10rem,33dvh,19rem)]">
+        <div className="relative aspect-square h-[clamp(10rem,calc(var(--app-height,100dvh)*0.33),19rem)]">
           <div className="halo breathe absolute -inset-[16%]" aria-hidden />
           <svg viewBox="0 0 64 66" className="relative h-full w-full overflow-visible" role="img" aria-label="Planting a seed">
             <PlantDefs reflections={0} />
