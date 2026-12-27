@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { MAX_BACKUP_BYTES, createBackup, readBackup } from "@/lib/backup"
 import { toDateKey } from "@/lib/checkins"
 import { canShareFile, downloadFile, shareFile } from "@/lib/files"
+import { onIphoneSafari } from "@/lib/install"
 import type { UserProfile } from "@/lib/profile"
 
 export interface BackupProps {
@@ -74,6 +75,13 @@ export function BackupPanel({ profile, onRestore }: BackupProps) {
           ? "Save a copy so you can bring your plant back on a new phone or after clearing your browser. It includes everything you've written."
           : "Have a Nurture backup? Pick up right where you left off."}
       </p>
+
+      {/* installing now would open an empty app, with this plant left behind in Safari */}
+      {profile && onIphoneSafari() && (
+        <p className="mt-3 text-[0.95rem] leading-relaxed text-foreground/80">
+          Adding Nurture to your Home Screen? It opens empty there, so save a copy first, then restore it in the new one.
+        </p>
+      )}
 
       {profile && (
         <div className="mt-4 grid grid-cols-2 gap-2.5">

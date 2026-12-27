@@ -12,12 +12,18 @@ export function isIphoneSafari(userAgent: string, installed: boolean): boolean {
   )
 }
 
+/** Running from the Home Screen rather than in a browser tab. */
+export function isInstalled(): boolean {
+  return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+}
+
+export function onIphoneSafari(): boolean {
+  return isIphoneSafari(navigator.userAgent, isInstalled())
+}
+
 export function shouldShowInstallTip(): boolean {
   try {
-    const installed =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true
-    return isIphoneSafari(navigator.userAgent, installed) && localStorage.getItem(DISMISSED_KEY) === null
+    return onIphoneSafari() && localStorage.getItem(DISMISSED_KEY) === null
   } catch {
     return false
   }

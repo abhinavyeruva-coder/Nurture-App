@@ -5,19 +5,21 @@ import { HomeScreen } from "@/components/HomeScreen"
 import { CheckInScreen, type CheckInAnswers } from "@/components/CheckInScreen"
 import { GrowthLogScreen } from "@/components/GrowthLogScreen"
 import { OnboardingFlow } from "@/components/OnboardingFlow"
+import { SupportScreen } from "@/components/SupportScreen"
 import type { CheckInRecord } from "@/lib/checkins"
 import { harvestAndReplant } from "@/lib/greenhouse"
 import { growthOn } from "@/lib/growth"
 import { screenMotion } from "@/lib/motion"
-import { loadProfile, saveProfile, type HarvestedPlant, type UserProfile } from "@/lib/profile"
+import { loadProfile, saveProfile, type HarvestedPlant, type ProfileDetails, type UserProfile } from "@/lib/profile"
 import { buildReflectRequest, fetchReflection, journeyDayOn, pickFallback, type ReflectResult } from "@/lib/reflect"
+import { detectCrisis } from "@/lib/safety"
 import { useKeyboard } from "@/lib/useKeyboard"
 import { useToday } from "@/lib/useToday"
 
 const GreenhouseScreen = lazy(() => import("@/components/GreenhouseScreen"))
 const HarvestScreen = lazy(() => import("@/components/HarvestScreen"))
 
-type Screen = "home" | "checkin" | "log" | "greenhouse" | "archive" | "harvest" | "replant"
+type Screen = "home" | "checkin" | "log" | "greenhouse" | "archive" | "harvest" | "replant" | "support"
 
 function App() {
   // Single source of truth — loaded from localStorage on first render.
@@ -63,6 +65,16 @@ function App() {
     updateProfile(p)
     setIntro(false)
     setScreen("home")
+  }
+
+  // New words around the same plant. People can tell us something serious here
+  // too, but only words they just wrote should open support.
+  const saveDetails = (details: ProfileDetails) => {
+    if (!latest.current) return
+    const { habit, whyItMatters } = latest.current
+    updateProfile({ ...latest.current, ...details })
+    const fresh = [details.habit !== habit && details.habit, details.whyItMatters !== whyItMatters && details.whyItMatters]
+    if (detectCrisis(...fresh.filter((t) => t !== false))) setScreen("support")
   }
 
   // Ask the AI friend for a reply to today's reflection. Never rejects —
@@ -120,7 +132,7 @@ function App() {
               greenhouseCount={profile.greenhouse.length}
               onViewGreenhouse={() => setScreen("greenhouse")}
               onHarvest={() => setScreen("harvest")}
-              backup={{ profile, onRestore: restore }}
+              settings={{ profile, onRestore: restore, onSaveDetails: saveDetails }}
               intro={intro}
               onIntroComplete={() => setIntro(false)}
             />
@@ -193,6 +205,16 @@ function App() {
                 onBack={() => setScreen("home")}
               />
             </Suspense>
+          </motion.div>
+        )}
+
+        {screen === "support" && (
+          <motion.div
+            key="support"
+            {...screenMotion}
+            className="flex min-h-app w-full flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),28px)]"
+          >
+            <SupportScreen doneLabel="Back to Home" onDone={() => setScreen("home")} />
           </motion.div>
         )}
 

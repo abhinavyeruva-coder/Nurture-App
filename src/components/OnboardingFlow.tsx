@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import type { BackupProps } from "@/components/BackupPanel"
@@ -10,8 +10,10 @@ import { PlantVisual } from "@/components/PlantVisual"
 import { PrivacySheet } from "@/components/PrivacySheet"
 import { SupportScreen } from "@/components/SupportScreen"
 import { EASE, stepMotion } from "@/lib/motion"
+import { formatTime, reminderTimeFor } from "@/lib/reminder"
 import { detectCrisis } from "@/lib/safety"
-import { createProfile, type PlantType, type UserProfile } from "@/lib/profile"
+import { saveReminder } from "@/lib/saveReminder"
+import { WHEN_OPTIONS, createProfile, type PlantType, type UserProfile } from "@/lib/profile"
 
 interface OnboardingFlowProps {
   onComplete: (profile: UserProfile) => void
@@ -31,7 +33,6 @@ const LAST_STEP = 6
 const screenRoot =
   "flex min-h-app w-full flex-col px-5 pb-10 keyboard:pb-3 pt-[max(env(safe-area-inset-top),28px)]"
 
-const WHEN_OPTIONS = ["Morning", "Afternoon", "Evening", "Anytime"]
 const PLANT_OPTIONS: { id: PlantType; name: string }[] = [
   { id: "succulent", name: "Succulent" },
   { id: "flower", name: "Flower" },
@@ -307,7 +308,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
             transition={{ duration: 0.3 }}
             className="flex flex-1 flex-col"
           >
-            <PlantingMoment name={name.trim()} habit={habit.trim()} onStart={finish} />
+            <PlantingMoment name={name.trim()} habit={habit.trim()} remindFor={replant ? undefined : when} onStart={finish} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -329,11 +330,34 @@ function PrivacyLink({ children, backup }: { children: string; backup?: BackupPr
   )
 }
 
+/** One optional tap at the end of onboarding. Changing it later lives in Settings. */
+function ReminderLink({ when, disabled }: { when: string; disabled: boolean }) {
+  const [added, setAdded] = useState(false)
+  const time = reminderTimeFor(when)
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={async () => setAdded(await saveReminder(time))}
+      className="press mx-auto mt-2 flex min-h-11 items-center gap-2 px-4 text-sm font-medium text-muted-foreground"
+    >
+      <Bell className="size-4" aria-hidden />
+      <span role="status">{added ? "Open the file to add it to your calendar" : `Remind me every day at ${formatTime(time)}`}</span>
+    </button>
+  )
+}
+
 /**
  * Screen 7: a seed drops into the soil with a spring settle and gets buried
  * (~1.8s), then the personalized message + "Start growing" button fade in.
  */
-function PlantingMoment({ name, habit, onStart }: { name: string; habit: string; onStart: () => void }) {
+function PlantingMoment({ name, habit, remindFor, onStart }: {
+  name: string
+  habit: string
+  /** the time of day they picked; offers a daily reminder when set */
+  remindFor?: string
+  onStart: () => void
+}) {
   const reduce = useReducedMotion()
   const [revealed, setRevealed] = useState(false)
 
@@ -379,6 +403,7 @@ function PlantingMoment({ name, habit, onStart }: { name: string; habit: string;
         <Button size="cta" onClick={onStart} disabled={!revealed}>
           Start growing
         </Button>
+        {remindFor && <ReminderLink when={remindFor} disabled={!revealed} />}
       </motion.div>
     </div>
   )

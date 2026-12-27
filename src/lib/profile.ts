@@ -33,6 +33,12 @@ export interface UserProfile {
   greenhouse: HarvestedPlant[]
 }
 
+/** The times of day someone can pick for their habit. */
+export const WHEN_OPTIONS = ["Morning", "Afternoon", "Evening", "Anytime"]
+
+/** What can be edited later without touching the plant. */
+export type ProfileDetails = Pick<UserProfile, "name" | "habit" | "whyItMatters" | "when">
+
 /** The fields collected during onboarding (before defaults are filled in). */
 export interface OnboardingData {
   name: string

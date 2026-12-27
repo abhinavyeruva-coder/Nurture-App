@@ -1,16 +1,17 @@
-import { useEffect } from "react"
+import { Suspense, lazy, useEffect, useState } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Share, ShieldCheck, Warehouse, type LucideIcon } from "lucide-react"
+import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Settings, Share, Warehouse, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import type { BackupProps } from "@/components/BackupPanel"
 import { PlantVisual } from "@/components/PlantVisual"
-import { PrivacySheet } from "@/components/PrivacySheet"
+import type { SettingsProps } from "@/components/SettingsSheet"
 import { ShareButton } from "@/components/ShareButton"
 import { REVIVE_DAYS, type Growth } from "@/lib/growth"
 import { canHarvest } from "@/lib/greenhouse"
 import type { PlantType } from "@/lib/profile"
 import { STAGE_META } from "@/lib/stages"
+
+const SettingsSheet = lazy(() => import("@/components/SettingsSheet"))
 
 export interface HomeScreenProps {
   userName?: string
@@ -26,7 +27,7 @@ export interface HomeScreenProps {
   greenhouseCount: number
   onViewGreenhouse: () => void
   onHarvest: () => void
-  backup: BackupProps
+  settings: SettingsProps
   /** play the one-time onboarding → home reveal (plant grows, UI staggers in) */
   intro?: boolean
   /** called once the reveal finishes, so it doesn't replay */
@@ -74,7 +75,7 @@ export function HomeScreen({
   greenhouseCount,
   onViewGreenhouse,
   onHarvest,
-  backup,
+  settings,
   intro = false,
   onIntroComplete,
 }: HomeScreenProps) {
@@ -122,15 +123,7 @@ export function HomeScreen({
               <Share className="size-[1.125rem]" />
             </ShareButton>
           )}
-          <PrivacySheet backup={backup}>
-            <button
-              type="button"
-              aria-label="Privacy, data and backup"
-              className={HEADER_BUTTON}
-            >
-              <ShieldCheck className="size-5" />
-            </button>
-          </PrivacySheet>
+          <SettingsButton {...settings} />
           </div>
         </motion.header>
 
@@ -215,6 +208,32 @@ export function HomeScreen({
           </Button>
         </motion.div>
     </div>
+  )
+}
+
+function SettingsButton(props: SettingsProps) {
+  const [open, setOpen] = useState(false)
+  const [used, setUsed] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Settings"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setUsed(true)
+          setOpen(true)
+        }}
+        className={HEADER_BUTTON}
+      >
+        <Settings className="size-[1.125rem]" />
+      </button>
+      {used && (
+        <Suspense>
+          <SettingsSheet {...props} open={open} onOpenChange={setOpen} />
+        </Suspense>
+      )}
+    </>
   )
 }
 

@@ -33,6 +33,20 @@ const SECTIONS: { title: string; body: string }[] = [
   },
 ]
 
+/** The privacy promises themselves, also shown in Settings. */
+export function PrivacyCopy() {
+  return (
+    <div className="space-y-6">
+      {SECTIONS.map(({ title, body }) => (
+        <section key={title}>
+          <h3 className="heading text-lg text-foreground">{title}</h3>
+          <p className="mt-1 text-[0.95rem] leading-relaxed text-foreground/80">{body}</p>
+        </section>
+      ))}
+    </div>
+  )
+}
+
 /** Plain-English privacy sheet, with backup and restore on top when `backup` is given. Wrap the button that should open it. */
 export function PrivacySheet({ children, backup }: { children: ReactNode; backup?: BackupProps }) {
   const [open, setOpen] = useState(false)
@@ -48,12 +62,7 @@ export function PrivacySheet({ children, backup }: { children: ReactNode; backup
             }}
           />
         )}
-        {SECTIONS.map(({ title, body }) => (
-          <section key={title}>
-            <h3 className="heading text-lg text-foreground">{title}</h3>
-            <p className="mt-1 text-[0.95rem] leading-relaxed text-foreground/80">{body}</p>
-          </section>
-        ))}
+        <PrivacyCopy />
       </div>
     </BottomSheet>
   )
