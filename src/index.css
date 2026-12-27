@@ -103,6 +103,24 @@
   box-shadow: 0 0 8px 2px oklch(0.8 0.09 145 / 0.5);
 }
 
+/* Wind through one layer of the plant: uneven gusts, never the same twice in a row
+   because every layer keeps its own time. Set --sway (degrees) and the duration on the element. */
+@utility breeze {
+  animation: breeze 9s ease-in-out infinite;
+}
+@keyframes breeze {
+  0%, 100% { transform: rotate(calc(var(--sway) * -0.55)); }
+  14% { transform: rotate(calc(var(--sway) * 0.4)); }
+  29% { transform: rotate(calc(var(--sway) * -0.2)); }
+  46% { transform: rotate(var(--sway)); }
+  60% { transform: rotate(calc(var(--sway) * 0.25)); }
+  74% { transform: rotate(calc(var(--sway) * 0.7)); }
+}
+/* Under an open sheet the page is blurred, so anything moving there would be blurred again every frame. */
+body[data-scroll-locked] :is(.breeze, .breathe):not([role="dialog"] *) {
+  animation-play-state: paused;
+}
+
 /* Leaves circling the plant while the AI thinks: see LeafSpiral.tsx. */
 @utility space-3d {
   transform-style: preserve-3d;

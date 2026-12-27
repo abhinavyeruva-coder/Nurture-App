@@ -30,7 +30,7 @@ export default function HarvestScreen({ plantType, growth, habit, onNewHabit, on
       <div className="flex flex-1 flex-col items-center justify-center pb-6">
         <div className="relative aspect-square h-[clamp(10rem,calc(var(--app-height,100dvh)*0.28),17rem)]">
           <div className="halo breathe absolute -inset-[24%]" aria-hidden />
-          <PlantVisual type={plantType} growth={growth} reducedMotion={reduce} className="relative h-full w-full" />
+          <PlantVisual type={plantType} growth={growth} alive reducedMotion={reduce} className="relative h-full w-full" />
         </div>
         <h1 className="heading mt-6 text-[2rem] leading-[1.15] text-foreground">You grew this.</h1>
         <p className="mt-3 max-w-[19rem] text-base leading-relaxed text-balance text-muted-foreground">

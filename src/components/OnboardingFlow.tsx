@@ -57,6 +57,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
   const [support, setSupport] = useState(false)
 
   // 1 going forward, -1 going back: which way the steps glide
+  const reduce = useReducedMotion() ?? false
   const [direction, setDirection] = useState(1)
   const glide = { custom: direction, variants: stepMotion, initial: "enter", animate: "center", exit: "exit" }
 
@@ -151,7 +152,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
             <div className="flex flex-1 flex-col items-center justify-center text-center">
               <div className="relative aspect-square h-[clamp(9rem,calc(var(--app-height,100dvh)*0.3),16rem)]">
                 <div className="halo breathe absolute -inset-[24%]" aria-hidden />
-                <PlantVisual type="flower" growth={{ stage: "sprout", reflections: 3, dormant: false }} vivid className="relative h-full w-full" />
+                <PlantVisual type="flower" growth={{ stage: "sprout", reflections: 3, dormant: false }} vivid alive reducedMotion={reduce} className="relative h-full w-full" />
               </div>
               <h1 className="heading mt-8 text-[2.25rem] leading-[1.1] text-foreground">Welcome to Nurture.</h1>
               <p className="mt-3 text-base text-muted-foreground">Let's plant your first seed.</p>

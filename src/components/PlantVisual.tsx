@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { AnimatePresence, motion, useAnimationControls } from "motion/react"
+import { LivingPlant } from "@/components/LivingPlant"
 import { cn } from "@/lib/utils"
 import {
   PlantDefs,
@@ -23,6 +24,8 @@ interface PlantVisualProps {
   growRoots?: boolean
   /** full leaf color whatever the reflections, for plants that aren't the user's own */
   vivid?: boolean
+  /** moves in the wind. "tap" also lets people touch it */
+  alive?: boolean | "tap"
   /** skip all entrance/pulse animation (prefers-reduced-motion) */
   reducedMotion?: boolean
   className?: string
@@ -41,11 +44,12 @@ function describe(type: PlantType, { stage, reflections, dormant }: PlantVisualP
 }
 
 /** The user's own plant: soft shadows, warm sun glow, and a pot you can see into. */
-export function PlantVisual({ type, growth, animateIn = false, growRoots = false, vivid = false, reducedMotion = false, className }: PlantVisualProps) {
+export function PlantVisual({ type, growth, animateIn = false, growRoots = false, vivid = false, alive = false, reducedMotion = false, className }: PlantVisualProps) {
   const { stage, reflections, dormant } = growth
   const glow = useAnimationControls()
   const pulsed = useRef(false)
   const animate = animateIn && !reducedMotion
+  const living = alive !== false && !reducedMotion
 
   useEffect(() => {
     if (animate && !pulsed.current) {
@@ -64,18 +68,21 @@ export function PlantVisual({ type, growth, animateIn = false, growRoots = false
         <GroundShadow />
         <PremiumPot reflections={reflections} growRoots={growRoots && !reducedMotion} />
         {/* swap only the plant when it changes; pot + glow stay put */}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.g
-            key={`${stage}-${dormant}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.3 }}
-          >
-            <PlantStageBody type={type} stage={stage} dormant={dormant} animate={animate} />
-          </motion.g>
-        </AnimatePresence>
+        {!living && (
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.g
+              key={`${stage}-${dormant}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.3 }}
+            >
+              <PlantStageBody type={type} stage={stage} dormant={dormant} animate={animate} />
+            </motion.g>
+          </AnimatePresence>
+        )}
       </svg>
+      {living && <LivingPlant type={type} growth={growth} animateIn={animate} tappable={alive === "tap"} />}
     </div>
   )
 }

@@ -32,6 +32,24 @@ const LEAF_TREE = "M0 0 C -2.9 -1.6 -3.1 -5.6 0 -7.9 C 3.1 -5.6 2.9 -1.6 0 0 Z"
 /** Whether the plant is resting; read by the parts that droop. */
 const Dormant = createContext(false)
 
+/**
+ * Which slice of the plant to draw. A living plant is a few stacked pictures,
+ * one per layer, because moving a whole picture costs a phone almost nothing
+ * while moving a leaf inside one redraws everything. `null` draws it all at once.
+ * `ground` is what never sways: the soil over a seed, and fallen leaves.
+ */
+export type PlantLayer = "stem" | "left" | "right" | "head" | "ground"
+const Layer = createContext<PlantLayer | null>(null)
+export const PlantLayerProvider = Layer.Provider
+
+function useDrawn(layer: PlantLayer): boolean {
+  const only = useContext(Layer)
+  return only === null || only === layer
+}
+function On({ layer, children }: { layer: PlantLayer; children: ReactNode }) {
+  return useDrawn(layer) ? children : null
+}
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const oklch = (l: number, c: number, h: number) => `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${h.toFixed(1)})`
 
@@ -245,6 +263,7 @@ export function PremiumPot({ reflections, growRoots = false }: { reflections: nu
 // --- shared plant-part helpers (static render + spring entrance) -------------
 
 function Stem({ d, width, gradId = "fl-stem", animate }: { d: string; width: number; gradId?: string; animate: boolean }) {
+  if (!useDrawn("stem")) return null
   if (!animate) {
     return <path d={d} stroke={`url(#${gradId})`} strokeWidth={width} strokeLinecap="round" fill="none" />
   }
@@ -273,12 +292,15 @@ interface LeafProps {
   hlColor?: string
   /** degrees a dormant leaf falls outward from where it normally points */
   droop?: number
+  /** by default, the side it points to */
+  layer?: PlantLayer
   animate: boolean
   delay: number
 }
 
-function Leaf({ x, y, rot, scale, path = LEAF_TEARDROP, gradId = "fl-leaf", hl, hlColor = "oklch(0.86 0.10 134)", droop = 64, animate, delay }: LeafProps) {
+function Leaf({ x, y, rot, scale, path = LEAF_TEARDROP, gradId = "fl-leaf", hl, hlColor = "oklch(0.86 0.10 134)", droop = 64, layer = rot < 0 ? "left" : "right", animate, delay }: LeafProps) {
   const dormant = useContext(Dormant)
+  if (!useDrawn(layer)) return null
   const content = (
     <>
       <g filter="url(#pl-shadow-leaf)">
@@ -311,6 +333,7 @@ function Leaf({ x, y, rot, scale, path = LEAF_TEARDROP, gradId = "fl-leaf", hl, 
 
 /** Generic spring-in group for an "accent" (bloom, bud, canopy, starflower). */
 function Pop({ children, origin = "50% 100%", animate, delay }: { children: ReactNode; origin?: string; animate: boolean; delay: number }) {
+  if (!useDrawn("head")) return null
   if (!animate) return <g>{children}</g>
   return (
     <motion.g
@@ -339,29 +362,33 @@ export function SeedStage({ animate, drop = false }: { animate: boolean; drop?: 
   )
   return (
     <>
-      {animate ? (
+      <On layer="stem">
+        {animate ? (
+          <motion.g
+            style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
+            initial={{ y: drop ? -44 : -5, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={drop ? { ...SPRING, delay: 0.35, opacity: { duration: 0.3, delay: 0.35 } } : SPRING}
+          >
+            {seed}
+          </motion.g>
+        ) : (
+          seed
+        )}
+      </On>
+      <On layer="ground">
+        {/* soil mound buries the lower ~75% of the seed */}
         <motion.g
           style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
-          initial={{ y: drop ? -44 : -5, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={drop ? { ...SPRING, delay: 0.35, opacity: { duration: 0.3, delay: 0.35 } } : SPRING}
+          initial={drop && animate ? { scaleY: 0, opacity: 0 } : false}
+          animate={{ scaleY: 1, opacity: 1 }}
+          transition={{ delay: 1.15, duration: 0.55, ease: "easeOut" }}
         >
-          {seed}
+          <path d="M24.5 48 Q32 43.4 39.5 48 Q32 49.3 24.5 48 Z" fill="url(#pl-soil)" />
+          {/* soft contact shadow where the seed meets the soil */}
+          <ellipse cx="32" cy="44.1" rx="2.7" ry="0.7" fill="#241c14" opacity="0.22" />
         </motion.g>
-      ) : (
-        seed
-      )}
-      {/* soil mound buries the lower ~75% of the seed */}
-      <motion.g
-        style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
-        initial={drop && animate ? { scaleY: 0, opacity: 0 } : false}
-        animate={{ scaleY: 1, opacity: 1 }}
-        transition={{ delay: 1.15, duration: 0.55, ease: "easeOut" }}
-      >
-        <path d="M24.5 48 Q32 43.4 39.5 48 Q32 49.3 24.5 48 Z" fill="url(#pl-soil)" />
-        {/* soft contact shadow where the seed meets the soil */}
-        <ellipse cx="32" cy="44.1" rx="2.7" ry="0.7" fill="#241c14" opacity="0.22" />
-      </motion.g>
+      </On>
     </>
   )
 }
@@ -407,7 +434,9 @@ function HangingFlower({ children }: { children: ReactNode }) {
     <>
       <Stem d="M32 47.5 C30.6 38 31 25 33.2 18.5 C34.8 13.8 39.4 13.8 40.4 18.4" width={2.2} animate={false} />
       <FlowerLeaves animate={false} scaleTop={0.7} />
-      <g transform="translate(40.8 18.4) rotate(168) scale(0.8)">{children}</g>
+      <On layer="head">
+        <g transform="translate(40.8 18.4) rotate(168) scale(0.8)">{children}</g>
+      </On>
     </>
   )
 }
@@ -508,6 +537,8 @@ function Rosette({ cy, leaves, animate, baseDelay = 0.5 }: { cy: number; leaves:
           hlColor="oklch(0.88 0.05 158)"
           // a rosette sits on the soil, so it flattens and spills over the rim
           droop={l.rot === 0 ? 0 : Math.min(36, 106 - Math.abs(l.rot))}
+          // the outer ring sits behind the inner one, whichever way it points
+          layer={l.back ? "left" : "right"}
           animate={animate}
           delay={baseDelay + i * 0.09}
         />
@@ -749,7 +780,9 @@ function TreeStage({ stage, animate }: { stage: GrowthStage; animate: boolean })
       // sturdier, straighter woody stem with a browner base + a single oval leaf
       return (
         <>
-          <ellipse cx="32" cy="46.5" rx="2.6" ry="1.3" fill="oklch(0.4 0.05 58)" />
+          <On layer="stem">
+            <ellipse cx="32" cy="46.5" rx="2.6" ry="1.3" fill="oklch(0.4 0.05 58)" />
+          </On>
           <Trunk d="M32 47 L31.7 39" width={2.4} animate={animate} />
           <Leaf x={31.7} y={39.5} rot={28} scale={0.62} path={LEAF_OVAL} gradId="tree-leaf" hl="M0 -1.4 L0 -8.6" hlColor="oklch(0.78 0.1 142)" animate={animate} delay={0.55} />
         </>
@@ -802,10 +835,12 @@ export function PlantStageBody({ type, stage, dormant = false, animate }: { type
           <SpeciesBody type={type} stage={stage} animate={false} />
         </g>
         {/* a couple of leaves on the ground beside the pot */}
-        <g fill={`url(#${FALLEN_LEAF[type]})`}>
-          <path d={LEAF_TREE} transform="translate(9.5 64.6) rotate(82) scale(0.62)" />
-          <path d={LEAF_TREE} transform="translate(54 64.4) rotate(-74) scale(0.52)" />
-        </g>
+        <On layer="ground">
+          <g fill={`url(#${FALLEN_LEAF[type]})`}>
+            <path d={LEAF_TREE} transform="translate(9.5 64.6) rotate(82) scale(0.62)" />
+            <path d={LEAF_TREE} transform="translate(54 64.4) rotate(-74) scale(0.52)" />
+          </g>
+        </On>
       </Dormant.Provider>
     )
   }

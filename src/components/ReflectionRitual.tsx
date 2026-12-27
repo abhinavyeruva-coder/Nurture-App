@@ -67,6 +67,7 @@ export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, rep
                 growth={done ? growth : before}
                 animateIn={done && (growth.stage !== before.stage || wokeUp)}
                 growRoots={done}
+                alive
                 reducedMotion={reduce}
                 className="relative h-full w-full"
               />

@@ -142,6 +142,7 @@ export function HomeScreen({
               type={plantType}
               growth={growth}
               animateIn={revealing}
+              alive="tap"
               reducedMotion={reduce}
               className="relative h-full w-full"
             />
