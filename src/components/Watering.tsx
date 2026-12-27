@@ -12,6 +12,9 @@ const DROPS = [
   { x: 42, y: 60, size: 15, delay: 0.47 },
 ]
 
+/** When each drop lands, in seconds after the first. */
+export const DROP_GAPS = DROPS.map((d) => d.delay)
+
 /** Points along one arc: tossed a little upward, then pulled down faster and faster. */
 const STEPS = 10
 function arc(toX: number, toY: number) {

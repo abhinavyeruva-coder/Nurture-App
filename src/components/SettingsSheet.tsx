@@ -1,9 +1,10 @@
 import { useId, useState, type ReactNode } from "react"
-import { Bell, ChevronRight, CloudDownload, ShieldCheck, Sprout } from "lucide-react"
+import { Bell, ChevronRight, CloudDownload, ShieldCheck, Sprout, Volume2 } from "lucide-react"
 import { motion } from "motion/react"
 import { BackupPanel } from "@/components/BackupPanel"
 import { BottomSheet } from "@/components/BottomSheet"
 import { PrivacyCopy } from "@/components/PrivacySheet"
+import { Toggle } from "@/components/Toggle"
 import { Button } from "@/components/ui/button"
 import { WhenPicker } from "@/components/WhenPicker"
 import { Textarea } from "@/components/ui/textarea"
@@ -11,6 +12,7 @@ import { EASE } from "@/lib/motion"
 import { type ProfileDetails, type UserProfile } from "@/lib/profile"
 import { formatTime, fromTimeValue, reminderTimeFor, toTimeValue } from "@/lib/reminder"
 import { saveReminder } from "@/lib/saveReminder"
+import { playWater, setSoundOn, soundOn, wakeSound } from "@/lib/sound"
 
 export interface SettingsProps {
   profile: UserProfile
@@ -84,6 +86,7 @@ export default function SettingsSheet({ profile, onSaveDetails, onRestore, open,
             <div className="divide-y divide-hairline rounded-3xl bg-well shadow-well">
               <Row icon={<Sprout />} label="You and your habit" detail={profile.habit} onClick={() => go("habit")} />
               <Row icon={<Bell />} label="Daily reminder" detail="A nudge in your own calendar" onClick={() => go("reminder")} />
+              <SoundRow />
               <Row icon={<CloudDownload />} label="Backup" detail="Save or restore your plant" onClick={() => go("backup")} />
               <Row icon={<ShieldCheck />} label="Privacy & Data" detail="What's kept, and who sees it" onClick={() => go("privacy")} />
             </div>
@@ -196,6 +199,32 @@ function Reminder({ when }: { when: string }) {
         {added && `Open the file to add your ${formatTime(time)} reminder.`}
       </p>
     </div>
+  )
+}
+
+/** Turning it on plays a drop, so they know what they're getting. */
+function SoundRow() {
+  const [on, setOn] = useState(soundOn)
+  return (
+    <label className="press flex min-h-16 w-full cursor-pointer items-center gap-4 px-5 py-3 text-left hover:bg-foreground/[0.03]">
+      <span className="text-primary [&_svg]:size-5" aria-hidden>
+        <Volume2 />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-medium text-foreground">Sound effects</span>
+        <span className="block truncate text-sm text-muted-foreground">Soft water, leaves and chimes</span>
+      </span>
+      <Toggle
+        checked={on}
+        onChange={(next) => {
+          setOn(next)
+          setSoundOn(next)
+          if (!next) return
+          wakeSound()
+          playWater()
+        }}
+      />
+    </label>
   )
 }
 

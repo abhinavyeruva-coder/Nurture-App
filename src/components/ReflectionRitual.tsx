@@ -1,14 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { AiLabel } from "@/components/AiLabel"
+import { FocusWords } from "@/components/FocusWords"
 import { LeafSpiral } from "@/components/LeafSpiral"
 import { PlantVisual } from "@/components/PlantVisual"
-import { FALL, Watering } from "@/components/Watering"
+import { DROP_GAPS, FALL, Watering } from "@/components/Watering"
 import { Button } from "@/components/ui/button"
 import type { Growth } from "@/lib/growth"
 import { EASE } from "@/lib/motion"
 import type { PlantType } from "@/lib/profile"
 import type { ReflectResult } from "@/lib/reflect"
+import { playChime, playWater, wakeSound } from "@/lib/sound"
 
 /** absorb: waiting on the AI · reply: reading it · done: the plant's answer */
 export type RitualPhase = "absorb" | "reply" | "done"
@@ -52,6 +54,18 @@ export function ReflectionRitual({ phase, plantType, didHabit, before, growth, w
     return () => clearTimeout(t)
   }, [done, didHabit, reduce])
   const newPlant = growth.stage !== before.stage || wokeUp
+
+  // Heard as they're seen: each drop as it lands, then the chime as the new plant comes up.
+  useEffect(() => {
+    if (!done || !didHabit) return
+    const t = setTimeout(() => playWater(reduce ? [0] : DROP_GAPS), reduce ? 0 : (ARRIVE + FALL) * 1000)
+    return () => clearTimeout(t)
+  }, [done, didHabit, reduce])
+  useEffect(() => {
+    if (!changed || !newPlant) return
+    const t = setTimeout(playChime, 350)
+    return () => clearTimeout(t)
+  }, [changed, newPlant])
 
   return (
     <motion.div
@@ -127,7 +141,14 @@ export function ReflectionRitual({ phase, plantType, didHabit, before, growth, w
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5, ease: EASE }}
           >
-            <Button size="cta" onClick={done ? onExit : onContinue}>
+            <Button
+              size="cta"
+              onClick={() => {
+                if (done) return onExit()
+                wakeSound()
+                onContinue()
+              }}
+            >
               {done ? "Back to Home" : "Continue"}
             </Button>
           </motion.div>
@@ -142,10 +163,7 @@ const ARRIVE = 0.6
 
 /** The reply, set like a handwritten note: no box, just words coming into focus. */
 function Note({ reply, reduce }: { reply: ReflectResult; reduce: boolean }) {
-  const words = reply.text.trim().split(/\s+/)
-  // Longer replies come in faster, so none takes more than about two seconds.
-  const stagger = Math.min(0.05, 1.5 / words.length)
-  const long = words.length > 45
+  const long = reply.text.trim().split(/\s+/).length > 45
 
   return (
     <div className="w-full max-w-[20.5rem] text-center" aria-live="polite">
@@ -164,18 +182,7 @@ function Note({ reply, reduce }: { reply: ReflectResult; reduce: boolean }) {
           (long ? "text-[1.1875rem] leading-[1.6]" : "text-[1.4375rem] leading-[1.52]")
         }
       >
-        {words.map((word, i) => (
-          <span key={i}>
-            <motion.span
-              className="inline-block"
-              initial={reduce ? { opacity: 0 } : { opacity: 0, filter: "blur(4px)", transform: "translateY(6px)" }}
-              animate={reduce ? { opacity: 1 } : { opacity: 1, filter: "blur(0px)", transform: "translateY(0px)" }}
-              transition={{ duration: reduce ? 0.4 : 0.75, delay: reduce ? 0 : 0.4 + i * stagger, ease: EASE }}
-            >
-              {word}
-            </motion.span>{" "}
-          </span>
-        ))}
+        <FocusWords text={reply.text} reduce={reduce} />
       </p>
     </div>
   )

@@ -4,6 +4,7 @@ import grain from "@/assets/grain.png"
 import { BottomSheet } from "@/components/BottomSheet"
 import { PlantVisual } from "@/components/PlantVisual"
 import { TiltCard } from "@/components/TiltCard"
+import { Toggle } from "@/components/Toggle"
 import { Button } from "@/components/ui/button"
 import { canShareFile, downloadFile, shareFile } from "@/lib/files"
 import type { Growth } from "@/lib/growth"
@@ -101,11 +102,7 @@ export default function ShareSheet({ plantType, growth, habit, open, onOpenChang
         </TiltCard>
         {shareable && (
           <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
-            <input type="checkbox" role="switch" checked={showHabit} onChange={(e) => setShowHabit(e.target.checked)} className="peer sr-only" />
-            <span
-              aria-hidden
-              className="relative h-6 w-10 rounded-full bg-foreground/20 transition-colors duration-200 after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-card after:shadow-sm after:transition-transform after:duration-200 peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
-            />
+            <Toggle checked={showHabit} onChange={setShowHabit} />
             Show my habit
           </label>
         )}
