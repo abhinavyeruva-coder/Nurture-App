@@ -41,7 +41,7 @@ export default defineConfig({
       // public/manifest.json is the manifest.
       manifest: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,json}', 'assets/*-latin-{opsz,wght}-*.woff2', 'assets/grain-*.png', 'icons/*.png'],
+        globPatterns: ['**/*.{js,css,html,svg,json,mp3}', 'assets/*-latin-{opsz,wght}-*.woff2', 'assets/grain-*.png', 'icons/*.png'],
         navigateFallback: '/index.html',
         // Check-ins are never cached: replies always come from the network.
         navigateFallbackDenylist: [/^\/api\//],

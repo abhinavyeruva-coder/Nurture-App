@@ -9,6 +9,7 @@ import { Glide } from "@/components/Glide"
 import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SEED_LANDS, SeedStage, SunBloom } from "@/components/PlantArt"
 import { PlantVisual } from "@/components/PlantVisual"
 import { StepDots } from "@/components/StepDots"
+import { SoundButton } from "@/components/SoundButton"
 import { LAST_CARD, Walkthrough } from "@/components/Walkthrough"
 import { WhenPicker } from "@/components/WhenPicker"
 import { PrivacySheet } from "@/components/PrivacySheet"
@@ -16,7 +17,7 @@ import { SupportScreen } from "@/components/SupportScreen"
 import { EASE, stepMotion } from "@/lib/motion"
 import { formatTime, reminderTimeFor } from "@/lib/reminder"
 import { detectCrisis } from "@/lib/safety"
-import { buzz, playPlanting } from "@/lib/sound"
+import { buzz, playSound, startMusic, stopMusic } from "@/lib/sound"
 import { saveReminder } from "@/lib/saveReminder"
 import { createProfile, type PlantType, type UserProfile } from "@/lib/profile"
 
@@ -82,7 +83,11 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
     setStep((s) => Math.max(0, s - 1))
   }
 
+  // It plays through setup and fades out over the start of Home.
+  useEffect(() => () => stopMusic(5), [])
+
   const startTour = () => {
+    startMusic()
     setDirection(1)
     setTour(0)
   }
@@ -94,8 +99,10 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
 
   // People can tell us something serious here too, so check before moving on.
   const nextAfter = (text: string) => {
-    if (detectCrisis(text)) setSupport(true)
-    else next()
+    if (detectCrisis(text)) {
+      stopMusic(1.5)
+      setSupport(true)
+    } else next()
   }
 
   // Per-step validity for the Next button (steps 1–5 take input).
@@ -131,6 +138,11 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
 
   return (
     <div className={screenRoot}>
+      {!replant && (
+        <div className="relative z-20 h-0">
+          <SoundButton className="absolute -right-2 top-0" />
+        </div>
+      )}
       {showHeader && (
         <div className="flex h-11 items-center gap-3">
           <button
@@ -168,7 +180,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
               <p className="mt-3 text-base text-muted-foreground">Let's plant your first seed.</p>
             </div>
             <InstallTip />
-            <Button size="cta" onClick={startTour}>
+            <Button size="cta" data-step={0} onClick={startTour}>
               Get started
             </Button>
             <PeekLink onStart={startTour} />
@@ -176,7 +188,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
           </motion.div>
         )}
 
-        {/* How it works, in three cards */}
+        {/* How it works */}
         {step === 0 && tour !== null && (
           <motion.div key="tour" {...glide} className="flex flex-1 flex-col">
             <Walkthrough
@@ -202,11 +214,15 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                 onChange={(e) => setName(e.target.value.slice(0, 40))}
                 placeholder="Whatever you go by..."
                 autoCapitalize="words"
-                onKeyDown={(e) => e.key === "Enter" && stepValid[1] && next()}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || !stepValid[1]) return
+                  playSound("tap", { step: 2 })
+                  next()
+                }}
                 className={inputBase + " h-14 capitalize"}
               />
             </div>
-            <Button size="cta" disabled={!stepValid[1]} onClick={next}>
+            <Button size="cta" disabled={!stepValid[1]} data-step={2} onClick={next}>
               Next
             </Button>
           </motion.div>
@@ -228,7 +244,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                 className={inputBase + " min-h-20 resize-none py-3"}
               />
             </div>
-            <Button size="cta" disabled={!stepValid[2]} onClick={() => nextAfter(habit)}>
+            <Button size="cta" disabled={!stepValid[2]} data-step={3} onClick={() => nextAfter(habit)}>
               Next
             </Button>
           </motion.div>
@@ -251,7 +267,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
               />
               <PrivacyLink>Who sees this?</PrivacyLink>
             </div>
-            <Button size="cta" disabled={!stepValid[3]} onClick={() => nextAfter(why)}>
+            <Button size="cta" disabled={!stepValid[3]} data-step={4} onClick={() => nextAfter(why)}>
               Next
             </Button>
           </motion.div>
@@ -264,7 +280,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
               <h2 className="text-center heading text-[1.75rem] leading-tight text-foreground">When will you do it?</h2>
               <WhenPicker value={when} onChange={setWhen} />
             </div>
-            <Button size="cta" disabled={!stepValid[4]} onClick={next}>
+            <Button size="cta" disabled={!stepValid[4]} data-step={5} onClick={next}>
               Next
             </Button>
           </motion.div>
@@ -279,13 +295,14 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                 <p className="text-sm text-muted-foreground">It'll grow with you.</p>
               </div>
               <div className="isolate grid grid-cols-2 gap-3">
-                {PLANT_OPTIONS.map((opt) => {
+                {PLANT_OPTIONS.map((opt, i) => {
                   const selected = plant === opt.id
                   return (
                     <button
                       key={opt.id}
                       type="button"
                       data-tap="pill"
+                      data-step={i + 1}
                       onClick={() => setPlant(opt.id)}
                       aria-pressed={selected}
                       className={
@@ -303,7 +320,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                 })}
               </div>
             </div>
-            <Button size="cta" disabled={!stepValid[5]} onClick={next}>
+            <Button size="cta" disabled={!stepValid[5]} data-step={6} onClick={next}>
               Plant my seed
             </Button>
           </motion.div>
@@ -417,7 +434,7 @@ function PlantingMoment({ name, habit, remindFor, onStart }: {
   useEffect(() => {
     const t = setTimeout(
       () => {
-        playPlanting()
+        playSound("planting")
         buzz(14)
       },
       reduce ? 0 : SEED_LANDS * 1000,
@@ -456,7 +473,7 @@ function PlantingMoment({ name, habit, remindFor, onStart }: {
         </motion.div>
       </div>
       <motion.div {...appear}>
-        <Button size="cta" onClick={onStart} disabled={!revealed}>
+        <Button size="cta" data-step={7} onClick={onStart} disabled={!revealed}>
           Start growing
         </Button>
         {remindFor && <ReminderLink when={remindFor} disabled={!revealed} />}

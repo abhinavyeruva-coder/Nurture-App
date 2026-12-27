@@ -7,13 +7,14 @@ export function WhenPicker({ value, onChange, small = false }: { value: string; 
   const id = useId()
   return (
     <div className={"isolate grid grid-cols-2 " + (small ? "gap-2" : "gap-3")}>
-      {WHEN_OPTIONS.map((opt) => {
+      {WHEN_OPTIONS.map((opt, i) => {
         const picked = value === opt
         return (
           <button
             key={opt}
             type="button"
             data-tap="pill"
+            data-step={i + 1}
             aria-pressed={picked}
             onClick={() => onChange(opt)}
             className={

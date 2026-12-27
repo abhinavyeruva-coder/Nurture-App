@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { motion, useReducedMotion } from "motion/react"
 import { ArrowLeft, Check, PenLine } from "lucide-react"
 import { FocusWords } from "@/components/FocusWords"
+import { OneRoot } from "@/components/OneRoot"
 import { GroundShadow, PlantDefs, PlantStageBody, PremiumPot } from "@/components/PlantArt"
 import { PlantVisual } from "@/components/PlantVisual"
 import { StepDots } from "@/components/StepDots"
 import { ON_SHELF, SunlitShelf } from "@/components/SunlitShelf"
 import { Button } from "@/components/ui/button"
-import { playBreeze } from "@/lib/sound"
+import { playSound } from "@/lib/sound"
 
 interface CardProps {
   /** true from the first time the card is on screen */
@@ -17,6 +18,11 @@ interface CardProps {
 
 const CARDS: { title: string; copy: string; Visual: (props: CardProps) => ReactNode }[] = [
   { title: "One habit, one plant", copy: "Pick one habit. Showing up each day grows your plant.", Visual: Growing },
+  {
+    title: "Why one habit works",
+    copy: "Juggling five leads to burnout. Showing up for one, and reflecting honestly when you slip, builds the daily cue and identity that make it stick.",
+    Visual: Comparing,
+  },
   { title: "Honesty grows roots", copy: "Missed a day? No shame. Reflecting honestly still deepens your roots.", Visual: Rooting },
   { title: "An AI friend who remembers", copy: "A quiet AI friend checks in with you, spots your patterns, and keeps you honest.", Visual: Remembering },
   { title: "A greenhouse to fill", copy: "At full bloom (Day\u00a031), your plant moves to your sunlit shelf, and you start your next habit.", Visual: Graduating },
@@ -32,7 +38,7 @@ interface WalkthroughProps {
 }
 
 /**
- * How Nurture works, in four cards. Swiping is the browser's own scroll
+ * How Nurture works, in five cards. Swiping is the browser's own scroll
  * snapping, so it feels like the rest of the phone. Each picture plays once,
  * the first time it's seen.
  */
@@ -45,7 +51,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
   const heading = useRef<number | null>(null)
 
   const show = (i: number) => {
-    if (i !== index) playBreeze(i > index ? 1 : -1)
+    if (i !== index) playSound("card", { step: i, way: i > index ? 1 : -1 })
     setIndex(i)
     setSeen((s) => Math.max(s, i))
   }
@@ -76,6 +82,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
           <button
             type="button"
             aria-label="Back"
+            data-tap={index === 0 ? undefined : "none"}
             onClick={() => (index === 0 ? onBack() : go(index - 1))}
             className="press -ml-2 flex size-11 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
           >
@@ -84,7 +91,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
         </div>
         <StepDots count={CARDS.length} current={index} />
         <div className="flex flex-1 justify-end">
-          <button type="button" onClick={onSkip} className="press -mr-3 min-h-11 rounded-full px-3 text-sm font-medium text-muted-foreground">
+          <button type="button" onClick={onSkip} className="press mr-7 min-h-11 rounded-full px-3 text-sm font-medium text-muted-foreground">
             Skip
           </button>
         </div>
@@ -104,10 +111,10 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
         {CARDS.map(({ title, copy, Visual }, i) => (
           <section key={title} className="flex w-full shrink-0 snap-center snap-always flex-col items-center justify-center px-5 pt-18 text-center">
             {/* the same height on every card, so the words don't move between them */}
-            <div className="flex h-[clamp(15rem,calc(var(--app-height,100dvh)*0.44),24rem)] w-full flex-col items-center justify-end">
+            <div className="flex h-[clamp(15rem,calc(var(--app-height,100dvh)*0.42),24rem)] w-full flex-col items-center justify-end">
               <Visual play={i <= seen} reduce={reduce} />
             </div>
-            <div className="mt-8 min-h-36">
+            <div className="mt-6 min-h-38 tall:mt-8">
               <h2 className="heading text-[1.75rem] leading-tight text-foreground">{title}</h2>
               <p className="mx-auto mt-3 max-w-[19rem] text-base leading-relaxed text-balance text-muted-foreground">{copy}</p>
             </div>
@@ -115,7 +122,8 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
         ))}
       </div>
 
-      <Button size="cta" onClick={() => (index === LAST_CARD ? onDone() : go(index + 1))}>
+      {/* turning a card has a sound of its own */}
+      <Button size="cta" data-tap={index === LAST_CARD ? undefined : "none"} data-step={index} onClick={() => (index === LAST_CARD ? onDone() : go(index + 1))}>
         {index === LAST_CARD ? "Set up my plant" : "Next"}
       </Button>
     </div>
@@ -180,6 +188,22 @@ function Growing({ play, reduce }: CardProps) {
       </Close>
       <Week play={play} days={["yes", "yes", "yes", "yes", "yes", "yes", "yes"]} at={[300, 530, 760, 990, 1500, 1720, 1940]} />
     </>
+  )
+}
+
+/** Everyone's first instinct is to fix five things at once. Shown honestly: it wears you out. */
+function Comparing({ play, reduce }: CardProps) {
+  const grown = useAfter(play, 1250, reduce)
+  return (
+    <div className="w-[min(100%,20.5rem,calc(var(--app-height,100dvh)*0.48))]">
+      <div className="overflow-hidden rounded-3xl bg-card shadow-raised">
+        <OneRoot up={play} grown={grown} reduce={reduce} />
+      </div>
+      <div className="mt-3 grid grid-cols-2 text-sm">
+        <p className="text-muted-foreground">Five at once</p>
+        <p className="font-semibold text-foreground">One, for 31 days</p>
+      </div>
+    </div>
   )
 }
 

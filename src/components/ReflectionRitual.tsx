@@ -10,7 +10,7 @@ import type { Growth } from "@/lib/growth"
 import { EASE } from "@/lib/motion"
 import type { PlantType } from "@/lib/profile"
 import type { ReflectResult } from "@/lib/reflect"
-import { buzz, playChime, playRoots, playWater } from "@/lib/sound"
+import { buzz, playSound } from "@/lib/sound"
 
 /** absorb: waiting on the AI · reply: reading it · done: the plant's answer */
 export type RitualPhase = "absorb" | "reply" | "done"
@@ -60,24 +60,25 @@ export function ReflectionRitual({ phase, plantType, didHabit, before, growth, w
     if (!done || !didHabit) return
     const t = setTimeout(
       () => {
-        playWater(reduce ? [0] : DROP_GAPS)
+        // a new stage has its own music, so the water leaves room for it
+        playSound("water", { drops: reduce ? [0] : DROP_GAPS, plain: newPlant })
         buzz(10)
       },
       reduce ? 0 : (ARRIVE + FALL) * 1000,
     )
     return () => clearTimeout(t)
-  }, [done, didHabit, reduce])
+  }, [done, didHabit, newPlant, reduce])
   useEffect(() => {
     if (!changed || !newPlant) return
     const t = setTimeout(() => {
-      playChime()
+      playSound("bloom")
       buzz([10, 70, 16])
     }, 350)
     return () => clearTimeout(t)
   }, [changed, newPlant])
-  // A No gets something just as warm: a low hum while the light goes down the roots.
+  // A No gets something just as warm: two low notes coming home while the light goes down the roots.
   useEffect(() => {
-    if (changed && !didHabit) playRoots()
+    if (changed && !didHabit) playSound("roots")
   }, [changed, didHabit])
 
   return (

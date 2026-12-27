@@ -12,7 +12,8 @@ import { EASE } from "@/lib/motion"
 import { type ProfileDetails, type UserProfile } from "@/lib/profile"
 import { formatTime, fromTimeValue, reminderTimeFor, toTimeValue } from "@/lib/reminder"
 import { saveReminder } from "@/lib/saveReminder"
-import { playWater, setSoundOn, soundOn, wakeSound } from "@/lib/sound"
+import { playSound, setSoundOn } from "@/lib/sound"
+import { useSoundOn } from "@/lib/useSoundOn"
 
 export interface SettingsProps {
   profile: UserProfile
@@ -204,24 +205,21 @@ function Reminder({ when }: { when: string }) {
 
 /** Turning it on plays a drop, so they know what they're getting. */
 function SoundRow() {
-  const [on, setOn] = useState(soundOn)
+  const on = useSoundOn()
   return (
     <label data-tap="none" className="press flex min-h-16 w-full cursor-pointer items-center gap-4 px-5 py-3 text-left hover:bg-foreground/[0.03]">
       <span className="text-primary [&_svg]:size-5" aria-hidden>
         <Volume2 />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-medium text-foreground">Sound effects</span>
+        <span className="block text-base font-medium text-foreground">Sound</span>
         <span className="block truncate text-sm text-muted-foreground">Water, leaves and soft chimes</span>
       </span>
       <Toggle
         checked={on}
         onChange={(next) => {
-          setOn(next)
           setSoundOn(next)
-          if (!next) return
-          wakeSound()
-          playWater()
+          if (next) playSound("water")
         }}
       />
     </label>
