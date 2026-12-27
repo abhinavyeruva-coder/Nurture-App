@@ -48,7 +48,8 @@
   font-weight: 420;
   font-optical-sizing: auto;
   letter-spacing: -0.02em;
-  text-wrap: balance;
+  /* not the `text-wrap` shorthand, which would undo `truncate` */
+  text-wrap-style: balance;
 }
 
 /* small uppercase label above or below something more important */

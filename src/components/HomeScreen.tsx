@@ -117,13 +117,13 @@ export function HomeScreen({
             <h1 className="heading truncate text-[1.75rem] leading-tight text-foreground">{userName}</h1>
           </div>
           <div className="flex shrink-0 gap-2">
-          {/* not on day one, when there's nothing to show yet, or while it's resting */}
-          {growth.growthDays > 0 && !growth.dormant && (
-            <ShareButton plantType={plantType} growth={growth} habit={goalName} label="Share your plant" className={HEADER_BUTTON}>
-              <Share className="size-[1.125rem]" />
-            </ShareButton>
-          )}
-          <SettingsButton {...settings} />
+            {/* not on day one, when there's nothing to show yet, or while it's resting */}
+            {growth.growthDays > 0 && !growth.dormant && (
+              <ShareButton plantType={plantType} growth={growth} habit={goalName} label="Share your plant" className={HEADER_BUTTON}>
+                <Share className="size-[1.125rem]" />
+              </ShareButton>
+            )}
+            <SettingsButton {...settings} />
           </div>
         </motion.header>
 
@@ -163,13 +163,13 @@ export function HomeScreen({
               </button>
             </>
           ) : (
-          <div className="mt-3 w-full max-w-[15rem]">
-            <Progress value={progress} aria-label={growth.dormant ? "Progress to waking up" : "Progress to the next stage"} className="h-1.5 bg-primary/10" />
-            <div className="mt-2 flex justify-between gap-3 text-[0.8125rem] font-medium tabular-nums text-muted-foreground">
-              <span>{stageDetail(growth, journeyDay)}</span>
-              <span>{progress}%</span>
+            <div className="mt-3 w-full max-w-[15rem]">
+              <Progress value={progress} aria-label={growth.dormant ? "Progress to waking up" : "Progress to the next stage"} className="h-1.5 bg-primary/10" />
+              <div className="mt-2 flex justify-between gap-3 text-[0.8125rem] font-medium tabular-nums text-muted-foreground">
+                <span>{stageDetail(growth, journeyDay)}</span>
+                <span>{progress}%</span>
+              </div>
             </div>
-          </div>
           )}
         </motion.section>
 

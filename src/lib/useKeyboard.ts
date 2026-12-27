@@ -20,6 +20,8 @@ export function useKeyboard() {
       root.toggleAttribute("data-keyboard", open)
       if (open) root.style.setProperty("--app-height", `${Math.round(viewport.height)}px`)
       else root.style.removeProperty("--app-height")
+      // The space just shrank, so bring back whatever is being typed in.
+      if (open) document.activeElement?.scrollIntoView({ block: "nearest" })
     }
 
     update()

@@ -22,7 +22,8 @@ This is NOT just a streak app. It's a self-awareness tool disguised as a habit a
 - Color palette: deep forest greens, warm creams. No generic blues, no AI purple gradients.
 - Fonts: Fraunces for headings, Manrope for body
 - Premium wellness app feel — clean, minimal, Gen Z friendly
-- Mobile container: ~420px max-width, centered, with proper safe-area-inset-top padding
+- Mobile container: ~420px max-width, centered, with proper safe-area-inset-top padding. From 768px wide it sits in a frame beside a short pitch (see Big screens)
+- Text contrast is WCAG AA everywhere (4.5:1, or 3:1 for large text). `muted-foreground` passes on every surface; don't go below `/85` of it for text
 
 ## Surfaces, type and motion
 
@@ -34,16 +35,22 @@ This is NOT just a streak app. It's a self-awareness tool disguised as a habit a
 
 ## Screens built so far
 
-- **Onboarding (first run)** — 7-step flow shown when there's no saved profile: (1) Welcome, (2) Name, (3) Habit, (4) Why it matters, (5) When (Morning/Afternoon/Evening/Anytime chips), (6) Choose your plant (Succulent / Flower / Herb / Sapling, mature-form picker), (7) The planting moment (a seed drops into the same pot Home shows, then "It's planted, {name}." with the habit on its own line under "Your one habit", so any phrasing reads right). Progress dots count steps 2–6. On finish it saves a `UserProfile` to localStorage and springs into Home (continuous reveal — see below).
-- **Home screen** — Welcome header, a kind notice after missed days, then the plant standing directly on the page (no card) with its habit, stage name, progress bar and what's left ("5 days until Budding", "Day 1 of your journey" for a new user, "Resting" while dormant). Below it, one surface holds the tagline, the 3 stats (Streak / Reflections / Longest) and the Growth Log link. Check-in CTA persists "Checked in ✓" when today is already logged.
+- **Onboarding (first run)** — "Preview a 21-day plant" on the welcome screen opens a read-only sample (`PeekSheet`), and the last step offers a daily calendar reminder. 7-step flow shown when there's no saved profile: (1) Welcome, (2) Name, (3) Habit, (4) Why it matters, (5) When (Morning/Afternoon/Evening/Anytime chips), (6) Choose your plant (Succulent / Flower / Herb / Sapling, mature-form picker), (7) The planting moment (a seed drops into the same pot Home shows, then "It's planted, {name}." with the habit on its own line under "Your one habit", so any phrasing reads right). Progress dots count steps 2–6. On finish it saves a `UserProfile` to localStorage and springs into Home (continuous reveal — see below).
+- **Home screen** — Welcome header, a kind notice after missed days, then the plant standing directly on the page (no card) with its habit, stage name, progress bar and what's left ("5 days until Budding", "Day 1 of your journey" for a new user, "Resting" while dormant). Below it, one surface holds the tagline, the 3 stats (Streak / Reflections / Longest) and the Growth Log link, plus a Greenhouse link once there's a plant in it. Top right: Share (hidden on day one and while dormant) and Settings. A fully grown plant swaps the progress bar for "Move to your greenhouse". Check-in CTA persists "Checked in ✓" when today is already logged.
 - **Daily Check-in** — Branches based on Yes/No answer, one question per screen, soft transitions
   - Yes flow: "How did it feel?" / "What helped you show up today?"
   - No flow: "What got in the way?" / "What would make tomorrow different?"
   - Yes confirmation: "Your plant has been watered. See you tomorrow."
   - No confirmation: "Honesty is its own kind of growth."
+  - Reaching a new stage has its own title (`STAGE_ARRIVAL` in `src/lib/stages.ts`) and a quiet "Share your plant"
   - After the last answer, waiting, reading the reply and the confirmation are one full-screen scene (`ReflectionRitual`), never a sheet or card: the user's own words drift and dissolve into motes that settle in the soil, the same plant rises to make room, and the reply comes into focus word by word. The roots draw in on the confirmation
   - Yes increments streak. No does NOT increment streak. Both count toward Reflections counter if user wrote a response. Every check-in is saved to the profile's `checkIns[]` in localStorage.
-- **Growth Log** — Monthly calendar view (driven by the profile's real `checkIns`) with green dots for Yes days, soft red for No days, neutral for empty. Today has a subtle ring. Tapping a checked-in day opens a sheet with both reflections and the AI's reply if there was one. Legend: filled green = "Showed up", outlined red = "Reflected" (the shape differs so it doesn't rely on color).
+- **Growth Log** — Monthly calendar view (driven by the profile's real `checkIns`) with green dots for Yes days, soft red for No days, neutral for empty. Today has a subtle ring. Tapping a checked-in day opens a sheet with both reflections and the AI's reply if there was one. Legend: filled green = "Showed up", outlined red = "Reflected" (the shape differs so it doesn't rely on color). Below the calendar: **Patterns** and the original why.
+- **Patterns** — unlocks at 5 check-ins: consistency, strongest day, usual time of day, root vitality. Sentences, not charts. If the check-ins don't clearly show something, leave it out or say so; never guess.
+- **Greenhouse** — finished plants on shelves. Tapping one shows its numbers and why, and "Look back" opens its own Growth Log.
+- **Harvest** — for a flowering plant that's awake. Pick a new habit or the same one again. **Nothing moves until the new seed is planted** (`harvestAndReplant`), so nobody is ever without a plant, and every check-in goes with the old one.
+- **Share your plant** — a 9:16 story card (1080×1920 PNG). The preview is the exact image that gets shared. The habit can be left off, and is never offered if it matches the crisis check.
+- **Settings** — one sheet: edit name, habit, why and when (the plant never changes), daily reminder, backup, privacy.
 
 ## The plant system
 
@@ -96,13 +103,12 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 
 ## What's coming next
 
-- After 5+ reflections, unlock a "Patterns" view on Home that surfaces insights ("You skip most often on Sundays")
 - AI scores reflection quality (depth, not feelings) — higher quality reflections give more vitality
 
 ## What's coming after that (Phase 3+)
 
 - User **accounts + cloud** storage — currently persisted to `localStorage` (single browser, single user; survives refresh but not device changes / clearing storage). Real accounts + sync still to do. Until then, Privacy & Data has backup and restore.
-- Push notifications / daily reminders
+- Push notifications (daily reminders are calendar events for now)
 - Monetization (TBD — likely tied to AI insight depth, premium reflection features, plant cosmetics)
 - Extend premium per-stage art beyond the 4 species if more living things are added
 
@@ -136,7 +142,7 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `src/components/SupportScreen.tsx` — crisis support screen, used by check-in and onboarding.
 - `src/components/BottomSheet.tsx` — the one bottom sheet (Radix Dialog + Motion). Swipe down, tap outside, Escape or the button closes it. If the content scrolls, only the top of the sheet drags.
 - `src/components/AiLabel.tsx` — the "AI" tag for words the AI really wrote.
-- `src/components/PrivacySheet.tsx` — Privacy & Data copy in a `BottomSheet`. Opened from Home's shield button, onboarding's welcome screen and the "why" step. Shows `BackupPanel` on top when given `backup` (not on the "why" step).
+- `src/components/PrivacySheet.tsx` — Privacy & Data copy in a `BottomSheet`. Shown in Settings (`PrivacyCopy`), and opened from onboarding's welcome screen and the "why" step. Shows `BackupPanel` on top when given `backup` (not on the "why" step).
 - `src/components/BackupPanel.tsx` + `src/lib/backup.ts` — save (share sheet on phones, download elsewhere), copy, and restore by file or paste. `readBackup` is all-or-nothing, and nothing is replaced until the user confirms. **If `UserProfile` or `CheckInRecord` changes, update `readBackup` and `tests/backup.test.ts`**, or the new field is dropped on restore.
 - `src/components/InstallTip.tsx` + `src/lib/install.ts` — dismissible "Add to Home Screen first" tip on the welcome screen, iPhone Safari only. Don't show it to people who already have a plant: the installed app would start empty.
 - `src/components/ReflectionRitual.tsx` — the scene after the last answer, with phases `absorb` → `reply` → `done`. `src/lib/phrases.ts` picks the floating phrases. `MIN_ABSORB_MS` (0.9s, in `CheckInScreen`) is the shortest wait; support skips it.
@@ -153,6 +159,21 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `src/lib/growth.ts` — the growth rules (see The plant system). `src/lib/useToday.ts` keeps "today" current when the app stays open overnight.
 - `src/lib/checkins.ts` — `CheckInRecord` type and date helpers (`toDateKey` / `fromDateKey` / `daysBetween`). There is no `TODAY` constant; use `useToday()`. `MOCK_CHECKINS` is sample data for demos and isn't wired in.
 
+- `src/lib/patterns.ts` + `src/components/PatternsSection.tsx` — the insights and their wording. Rules are in `tests/patterns.test.ts`.
+- `src/lib/greenhouse.ts` — `canHarvest` and `harvestAndReplant`. `UserProfile.greenhouse` holds `HarvestedPlant[]`; `loadProfile` and `readBackup` treat a missing one as empty.
+- `src/lib/storyCard.ts` + `src/components/ShareSheet.tsx` / `ShareButton.tsx` — draws the card from the live plant SVG on a canvas. `src/lib/files.ts` shares or downloads any file. The card uses hex copies of the palette, like `public/og-image.png`.
+- `src/components/SettingsSheet.tsx` — the Settings pages. New habit or why text goes through `detectCrisis()` on save.
+- `src/lib/reminder.ts` + `src/lib/saveReminder.ts` — the `.ics` reminder. It has no time zone, so 8 PM stays 8 PM. The habit is left out on purpose: calendars sync and get shared.
+- `src/lib/frame.ts` + `src/components/Showcase.tsx` — the big-screen frame and pitch. `src/assets/qr.svg` is a fixed picture of the live URL; make a new one if the URL changes.
+- `src/lib/offline.ts` — registers the service worker and loads the on-demand screens early.
+
+## Big screens
+
+- `desk:` in `index.css` and `useDesk()` in `lib/frame.ts` hold the same rule: at least 768px wide and 600px tall (so a phone held sideways stays full screen). Change both together.
+- Inside the frame, `--app-height` is the frame's height and the frame scrolls, not the page. Size things with `calc(var(--app-height,100dvh)*0.3)`, never plain `dvh`.
+- `BottomSheet` opens inside the frame there, and on the page itself on phones.
+- Phones never download the pitch.
+
 ## Implementation notes & gotchas (read before touching layout)
 
 - **Safe-area padding lives at SCREEN level, never as a stacked wrapper.** Each screen root uses `pt-[max(env(safe-area-inset-top),28px)]` ON its own `min-h-app` box (border-box, so the inset is absorbed inside the screen height). Do NOT add a separate padded wrapper around a `min-h-app` element — that stacks `inset + 100% > 100%`, which caused a desktop scrollbar and knocked the frame off-center. This bug was diagnosed and fixed; don't reintroduce it.
@@ -167,13 +188,19 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - **Premium plant art (`PlantArt.tsx`) — all species share the same pot, soil, sun glow, grounding shadow, and shadow filters.** Only the plant on top differs. Never give one species a different pot. Seed stage is shared and identical across species. Add new stage art via the `Stem`/`Leaf`/`Pop` helpers so entrances stay consistent (spring `stiffness 80, damping 14`, staggered stem → leaves → accent).
 - SVG filter `flood-color` uses hex (feDropShadow); gradient stops use oklch. SVG shape-scale animations use `transformBox: "fill-box"` + `transformOrigin` so parts grow from their base.
 - Onboarding → Home is ONE continuous moment: the planting seed and the Home seed match (both buried), the reveal springs the card in with a slight overshoot, staggers the rest, and pulses the glow once. All motion is gated behind `prefers-reduced-motion`.
+- Plant gradients have global ids. Two plants on screen at once must have the same leaf color, or the second takes the first's; `PlantVisual vivid` is for that.
+- `heading` uses `text-wrap-style`, because the `text-wrap` shorthand undoes `truncate`.
+- `vite.config.ts` preloads the two first-screen fonts and fails the build if it can't find them.
 - `motion/react` is the import (not `framer-motion`). Roots "grow" via SVG `pathLength`.
 
 ## Install (PWA)
 
-- `public/manifest.json`, the `apple-mobile-web-app-*` tags in `index.html` and `public/icons/` make it installable. There's no service worker: opening it needs a connection.
+- `public/manifest.json`, the `apple-mobile-web-app-*` tags in `index.html` and `public/icons/` make it installable.
 - **An installed iPhone app doesn't share `localStorage` with Safari.** Someone who starts in Safari and installs later gets a fresh onboarding in the installed app.
 - Safari can clear a site's storage after 7 days of Safari use without opening it. `App.tsx` calls `navigator.storage.persist()` to ask the browser to keep it.
+- **Offline:** `vite-plugin-pwa` writes `sw.js` at build time and saves the whole app. A new version downloads quietly and is used the next time the app opens, so nothing reloads mid check-in. `/api` is never cached.
+- An offline check-in saves as usual and shows `OFFLINE_RESPONSE` right away, with no AI label.
+- To test it, use `npm run build && npm run preview`; there's no service worker in dev.
 - Icon and theme colors are hex copies of `--background` and `--primary`. Update them if the palette changes.
 
 ## Build / deploy
