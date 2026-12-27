@@ -32,6 +32,7 @@ This is NOT just a streak app. It's a self-awareness tool disguised as a habit a
 - `canvas` is the paper grain plus two soft washes. It's static images, not an SVG filter or a `blur()`, so it costs nothing to scroll. Keep the grain barely visible.
 - `breeze` sways one plant layer. It and `breathe` pause while a sheet is open, because the blurred page behind it would be redrawn every frame.
 - `halo breathe` is the warm light behind the plant. With reduced motion it only changes brightness.
+- `arrive` pops items in once when a screen opens (Growth Log days, Greenhouse shelves). Give each a short `animationDelay`, and keep the last one under 0.3s.
 - Animate `transform` strings, `opacity` and `filter` (not Motion's `x`/`scale` shorthands) for anything that loops, so the browser can run it off the main thread.
 
 ## Screens built so far
@@ -141,7 +142,7 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `src/lib/profile.ts` — `UserProfile` type + `PlantType`, and `loadProfile` / `saveProfile` / `createProfile`. localStorage key is **`nurture_user`** (JSON). `loadProfile` validates shape and returns null on missing/corrupt.
 - `src/lib/safety.ts` — `detectCrisis()`, the on-device crisis phrase list. No regex lookbehind (breaks older iOS Safari).
 - `src/components/SupportScreen.tsx` — crisis support screen, used by check-in and onboarding.
-- `src/components/BottomSheet.tsx` — the one bottom sheet (Radix Dialog + Motion). Swipe down, tap outside, Escape or the button closes it. If the content scrolls, only the top of the sheet drags.
+- `src/components/BottomSheet.tsx` — the one bottom sheet (Radix Dialog + Motion). Swipe down, tap outside, Escape or the button closes it. The page brightens as it's pulled, and a flick carries its speed out; it has to finish quickly, because nothing behind it can be tapped until it's gone. If the content scrolls, only the top of the sheet drags.
 - `src/components/AiLabel.tsx` — the "AI" tag for words the AI really wrote.
 - `src/components/PrivacySheet.tsx` — Privacy & Data copy in a `BottomSheet`. Shown in Settings (`PrivacyCopy`), and opened from onboarding's welcome screen and the "why" step. Shows `BackupPanel` on top when given `backup` (not on the "why" step).
 - `src/components/BackupPanel.tsx` + `src/lib/backup.ts` — save (share sheet on phones, download elsewhere), copy, and restore by file or paste. `readBackup` is all-or-nothing, and nothing is replaced until the user confirms. **If `UserProfile` or `CheckInRecord` changes, update `readBackup` and `tests/backup.test.ts`**, or the new field is dropped on restore.
@@ -149,6 +150,8 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `src/components/ReflectionRitual.tsx` — the scene after the last answer, with phases `absorb` → `reply` → `done`. The plant is always laid out at 256px there and scaled, so anything placed around it in px shrinks with it. `MIN_ABSORB_MS` (1.4s, in `CheckInScreen`) is the shortest wait; support skips it.
 - `src/components/LeafSpiral.tsx` — the leaves circling the plant while the AI thinks, in CSS 3D. No `opacity`, `filter` or `overflow` between the leaves and the `space-3d` box, or the 3D goes flat. At the seed stage the leaves are the same for every species, so Day 4 stays a surprise.
 - `src/components/Watering.tsx` — the drops, ripples and soil glow after a Yes. Never blue.
+- `src/components/Glide.tsx` — the highlight that glides to whichever choice is picked. `WhenPicker.tsx` (onboarding and Settings) and the plant picker use it. Its comment lists the classes the group needs.
+- `src/components/TiltCard.tsx` — tilts the story card preview toward your finger. Only the preview moves; the shared image is untouched.
 - `src/lib/motion.ts` — shared easing, `screenMotion` (screens rise) and `stepMotion` (steps glide, reversed when going back).
 - `src/lib/reflect.ts` — builds the AI request, calls `/api/reflect`, returns a `ReflectResult` (`text`, `needsSupport`, `source`). Shared with `api/reflect.ts`, so it must use relative imports.
 - `tests/` — `npm test` (Node's built-in runner; Anthropic is mocked). Add a case to `safety.test.ts` whenever the phrase list changes.

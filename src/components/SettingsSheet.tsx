@@ -5,9 +5,10 @@ import { BackupPanel } from "@/components/BackupPanel"
 import { BottomSheet } from "@/components/BottomSheet"
 import { PrivacyCopy } from "@/components/PrivacySheet"
 import { Button } from "@/components/ui/button"
+import { WhenPicker } from "@/components/WhenPicker"
 import { Textarea } from "@/components/ui/textarea"
 import { EASE } from "@/lib/motion"
-import { WHEN_OPTIONS, type ProfileDetails, type UserProfile } from "@/lib/profile"
+import { type ProfileDetails, type UserProfile } from "@/lib/profile"
 import { formatTime, fromTimeValue, reminderTimeFor, toTimeValue } from "@/lib/reminder"
 import { saveReminder } from "@/lib/saveReminder"
 
@@ -135,21 +136,8 @@ export default function SettingsSheet({ profile, onSaveDetails, onRestore, open,
             </Field>
             <fieldset>
               <legend className="eyebrow">When</legend>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {WHEN_OPTIONS.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    aria-pressed={draft.when === opt}
-                    onClick={() => setDraft({ ...draft, when: opt })}
-                    className={
-                      "press min-h-11 rounded-2xl text-sm font-semibold " +
-                      (draft.when === opt ? "bg-primary text-primary-foreground shadow-lift" : "bg-well text-foreground shadow-well")
-                    }
-                  >
-                    {opt}
-                  </button>
-                ))}
+              <div className="mt-2">
+                <WhenPicker small value={draft.when} onChange={(when) => setDraft({ ...draft, when })} />
               </div>
             </fieldset>
             <p className="text-center text-sm text-muted-foreground">Your plant, roots and streak stay exactly as they are.</p>

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type PointerEvent, type ReactNode } from "react"
-import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "motion/react"
+import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react"
 import { ArrowLeft, X } from "lucide-react"
 import { Dialog } from "radix-ui"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,20 @@ import { useSheetContainer } from "@/lib/frame"
 /** How far (px) or how fast (px/s) a downward swipe has to go to close the sheet. */
 const CLOSE_DISTANCE = 110
 const CLOSE_SPEED = 500
+
+/** Comes up on a spring, and leaves at the speed it was flicked (px/s). */
+const sheetMotion = {
+  "sheet-away": (flick: number) => ({
+    y: "100%",
+    // ends as soon as it is out of sight, since Home can't be tapped until then
+    transition: { type: "spring" as const, stiffness: 420, damping: 40, velocity: flick, restDelta: 4, restSpeed: 80 },
+  }),
+  "sheet-open": { y: 0, transition: { type: "spring" as const, stiffness: 320, damping: 32 } },
+}
+const fadeMotion = {
+  "sheet-away": { opacity: 0, transition: { duration: 0.2 } },
+  "sheet-open": { opacity: 1, transition: { duration: 0.2 } },
+}
 
 interface BottomSheetProps {
   open: boolean
@@ -56,24 +70,40 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
     drag.start(e)
   }
 
+  // The page brightens as the sheet is pulled away from it.
+  const pulled = useMotionValue(0)
+  const shade = useTransform(pulled, [0, 420], [1, 0.1])
+  const [flick, setFlick] = useState(0)
+
   const endDrag = (_: unknown, { offset, velocity }: PanInfo) => {
-    if (offset.y > CLOSE_DISTANCE || velocity.y > CLOSE_SPEED) onOpenChange(false)
+    if (offset.y > CLOSE_DISTANCE || velocity.y > CLOSE_SPEED) {
+      setFlick(Math.max(velocity.y, 0))
+      onOpenChange(false)
+    } else {
+      animate(pulled, 0, { type: "spring", stiffness: 400, damping: 40 })
+    }
+  }
+  const change = (next: boolean) => {
+    setFlick(0)
+    onOpenChange(next)
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={change}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
-      <AnimatePresence>
+      <AnimatePresence custom={flick} onExitComplete={() => pulled.set(0)}>
         {open && (
           <Dialog.Portal forceMount container={container}>
             <Dialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-40 bg-foreground/25 backdrop-blur-[2px]"
+                className="fixed inset-0 z-40 backdrop-blur-[2px]"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-              />
+              >
+                <motion.div className="h-full w-full bg-foreground/25" style={{ opacity: shade }} />
+              </motion.div>
             </Dialog.Overlay>
             <Dialog.Content
               asChild
@@ -92,11 +122,14 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0, bottom: 1 }}
                 onPointerDown={startDrag}
+                onDrag={(_, { offset }) => pulled.set(Math.max(offset.y, 0))}
                 onDragEnd={endDrag}
-                initial={reduce ? { opacity: 0 } : { y: "100%" }}
-                animate={reduce ? { opacity: 1 } : { y: 0 }}
-                exit={reduce ? { opacity: 0 } : { y: "100%" }}
-                transition={reduce ? { duration: 0.2 } : { type: "spring", stiffness: 320, damping: 34 }}
+                dragTransition={{ bounceStiffness: 420, bounceDamping: 36 }}
+                custom={flick}
+                variants={reduce ? fadeMotion : sheetMotion}
+                initial="sheet-away"
+                animate="sheet-open"
+                exit="sheet-away"
                 className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(var(--app-height,100dvh)*0.88)] keyboard:bottom-[calc(100dvh-var(--app-height,100dvh))] desk:keyboard:bottom-0 keyboard:max-h-[calc(var(--app-height,100dvh)*0.96)] w-full max-w-[420px] flex-col rounded-t-[2rem] bg-card shadow-sheet outline-none"
               >
                 <div className="touch-none px-6 pb-4 pt-3">

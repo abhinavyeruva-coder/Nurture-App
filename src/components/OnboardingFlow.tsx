@@ -5,15 +5,17 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import type { BackupProps } from "@/components/BackupPanel"
 import { InstallTip } from "@/components/InstallTip"
+import { Glide } from "@/components/Glide"
 import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SeedStage, SunBloom } from "@/components/PlantArt"
 import { PlantVisual } from "@/components/PlantVisual"
+import { WhenPicker } from "@/components/WhenPicker"
 import { PrivacySheet } from "@/components/PrivacySheet"
 import { SupportScreen } from "@/components/SupportScreen"
 import { EASE, stepMotion } from "@/lib/motion"
 import { formatTime, reminderTimeFor } from "@/lib/reminder"
 import { detectCrisis } from "@/lib/safety"
 import { saveReminder } from "@/lib/saveReminder"
-import { WHEN_OPTIONS, createProfile, type PlantType, type UserProfile } from "@/lib/profile"
+import { createProfile, type PlantType, type UserProfile } from "@/lib/profile"
 
 const PeekSheet = lazy(() => import("@/components/PeekSheet"))
 
@@ -129,7 +131,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                 <span
                   key={d}
                   className={
-                    "h-1.5 rounded-full transition-all duration-500 ease-out " +
+                    "h-1.5 rounded-full transition-[width,background-color] duration-500 ease-out " +
                     (d === step ? "w-5 bg-primary" : d < step ? "w-1.5 bg-primary" : "w-1.5 bg-primary/15")
                   }
                 />
@@ -237,27 +239,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
           <motion.div key="when" {...glide} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col justify-center gap-6">
               <h2 className="text-center heading text-[1.75rem] leading-tight text-foreground">When will you do it?</h2>
-              <div className="grid grid-cols-2 gap-3">
-                {WHEN_OPTIONS.map((opt) => {
-                  const selected = when === opt
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setWhen(opt)}
-                      aria-pressed={selected}
-                      className={
-                        "press rounded-2xl py-6 text-base font-medium " +
-                        (selected
-                          ? "bg-primary text-primary-foreground shadow-lift"
-                          : "bg-card text-foreground shadow-raised")
-                      }
-                    >
-                      {opt}
-                    </button>
-                  )
-                })}
-              </div>
+              <WhenPicker value={when} onChange={setWhen} />
             </div>
             <Button size="cta" disabled={!stepValid[4]} onClick={next}>
               Next
@@ -273,7 +255,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                 <h2 className="heading text-[1.75rem] leading-tight text-foreground">Choose your plant.</h2>
                 <p className="text-sm text-muted-foreground">It'll grow with you.</p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="isolate grid grid-cols-2 gap-3">
                 {PLANT_OPTIONS.map((opt) => {
                   const selected = plant === opt.id
                   return (
@@ -283,13 +265,14 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                       onClick={() => setPlant(opt.id)}
                       aria-pressed={selected}
                       className={
-                        "press flex flex-col items-center gap-2 rounded-3xl bg-card p-4 shadow-raised " +
-                        (selected
-                          ? "ring-2 ring-primary"
-                          : "")
+                        "press relative flex flex-col items-center gap-2 rounded-3xl bg-card p-4 shadow-raised " + (selected ? "z-10" : "")
                       }
                     >
-                      <PlantArt type={opt.id} className="size-24" />
+                      {selected && <Glide id="plant-ring" className="rounded-3xl ring-2 ring-primary" />}
+                      <PlantArt
+                        type={opt.id}
+                        className={"size-24 origin-bottom transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none " + (selected ? "scale-110" : "")}
+                      />
                       <span className="text-sm font-medium text-foreground">{opt.name}</span>
                     </button>
                   )

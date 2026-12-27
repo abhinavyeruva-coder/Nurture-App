@@ -42,7 +42,7 @@ export default function GreenhouseScreen({ plants, onBack, onLookBack }: Greenho
 
       <ul className="mt-8 grid grid-cols-2 gap-y-9">
         {newestFirst.map((p, i) => (
-          <li key={`${p.plantedAt}-${i}`} className="group last:odd:col-span-2">
+          <li key={`${p.plantedAt}-${i}`} className="arrive group last:odd:col-span-2" style={{ animationDelay: `${60 + 46 * Math.min(i, 5)}ms` }}>
             <button
               type="button"
               aria-haspopup="dialog"

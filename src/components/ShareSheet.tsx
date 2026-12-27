@@ -3,6 +3,7 @@ import { Download, Share } from "lucide-react"
 import grain from "@/assets/grain.png"
 import { BottomSheet } from "@/components/BottomSheet"
 import { PlantVisual } from "@/components/PlantVisual"
+import { TiltCard } from "@/components/TiltCard"
 import { Button } from "@/components/ui/button"
 import { canShareFile, downloadFile, shareFile } from "@/lib/files"
 import type { Growth } from "@/lib/growth"
@@ -22,6 +23,8 @@ export default function ShareSheet({ plantType, growth, habit, open, onOpenChang
   const shareable = !detectCrisis(habit)
   const [showHabit, setShowHabit] = useState(shareable)
   const [card, setCard] = useState<{ file: File; url: string } | null>(null)
+  // The card swings in once its picture is on it, so decoding a big image doesn't make it stutter.
+  const [painted, setPainted] = useState(false)
   const [status, setStatus] = useState("")
   const art = useRef<HTMLDivElement>(null)
   const text = useMemo(() => cardText(growth, showHabit ? habit : null), [growth, habit, showHabit])
@@ -85,15 +88,17 @@ export default function ShareSheet({ plantType, growth, habit, open, onOpenChang
       }
     >
       <div className="flex flex-col items-center">
-        <div className="aspect-[9/16] h-[clamp(15rem,calc(var(--app-height,100dvh)*0.5),27rem)] overflow-hidden rounded-3xl bg-background shadow-raised">
+        <TiltCard ready={painted} className="aspect-[9/16] h-[clamp(15rem,calc(var(--app-height,100dvh)*0.5),27rem)]">
           {card && (
             <img
               src={card.url}
               alt={`Your card: ${text.stage}, ${text.stats.map((s) => `${s.value} ${s.label}`).join(", ")}${text.habit ? `, ${text.habit}` : ""}`}
+              onLoad={(e) => void e.currentTarget.decode().catch(() => {}).then(() => setPainted(true))}
+              draggable={false}
               className="h-full w-full animate-in fade-in duration-500"
             />
           )}
-        </div>
+        </TiltCard>
         {shareable && (
           <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
             <input type="checkbox" role="switch" checked={showHabit} onChange={(e) => setShowHabit(e.target.checked)} className="peer sr-only" />

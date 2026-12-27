@@ -152,13 +152,14 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             </button>
             <div className="flex flex-1 gap-1.5">
               {Array.from({ length: TOTAL_QUESTIONS }).map((_, i) => (
-                <div
-                  key={i}
-                  className={
-                    "h-1 flex-1 rounded-full transition-colors duration-500 " +
-                    (i <= step ? "bg-primary" : "bg-primary/12")
-                  }
-                />
+                <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-primary/12">
+                  <div
+                    className={
+                      "h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none " +
+                      (i <= step ? "scale-x-100" : "scale-x-0")
+                    }
+                  />
+                </div>
               ))}
             </div>
             <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">

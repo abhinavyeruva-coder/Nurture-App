@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react"
+import { motion, useReducedMotion } from "motion/react"
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
 import { AiLabel } from "@/components/AiLabel"
 import { BottomSheet } from "@/components/BottomSheet"
 import { PatternsSection } from "@/components/PatternsSection"
+import { EASE } from "@/lib/motion"
 import {
   type CheckInRecord,
   toDateKey,
@@ -44,6 +46,9 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
     const now = fromDateKey(today)
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
+  // Which way the last month change went; 0 until there's been one.
+  const [turned, setTurned] = useState(0)
+  const reduce = useReducedMotion() ?? false
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
   const byDate = useMemo(() => {
@@ -75,6 +80,17 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ]
 
+  const changeMonth = (by: 1 | -1) => {
+    setTurned(by)
+    setViewMonth(new Date(year, month + by, 1))
+  }
+  // Days arrive in one quick wave when the log opens, with the gaps closing up as it goes.
+  const marked = [...Array(daysInMonth).keys()].map((d) => toDateKey(new Date(year, month, d + 1))).filter((k) => byDate.has(k))
+  const waveDelay = (key: string) => {
+    const t = marked.indexOf(key) / Math.max(marked.length - 1, 1)
+    return `${Math.round(90 + 200 * Math.sqrt(t))}ms`
+  }
+
   const selected = selectedKey ? byDate.get(selectedKey) : undefined
 
   return (
@@ -100,7 +116,7 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
         <button
           type="button"
           aria-label="Previous month"
-          onClick={() => setViewMonth(new Date(year, month - 1, 1))}
+          onClick={() => changeMonth(-1)}
           className="press flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-secondary"
         >
           <ChevronLeft className="h-5 w-5" />
@@ -113,7 +129,7 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
         <button
           type="button"
           aria-label="Next month"
-          onClick={() => setViewMonth(new Date(year, month + 1, 1))}
+          onClick={() => changeMonth(1)}
           className="press flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-secondary"
         >
           <ChevronRight className="h-5 w-5" />
@@ -131,7 +147,14 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
               {d}
             </div>
           ))}
-
+        </div>
+        <motion.div
+          key={`${year}-${month}`}
+          className="grid grid-cols-7"
+          initial={turned ? { opacity: 0, transform: `translateX(${reduce ? 0 : turned * 22}px)` } : false}
+          animate={{ opacity: 1, transform: "translateX(0px)" }}
+          transition={{ duration: 0.28, ease: EASE }}
+        >
           {cells.map((day, i) => {
             if (day === null) return <div key={`b${i}`} aria-hidden />
 
@@ -161,11 +184,16 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
                 aria-label={`${formatLongDate(key)}, ${rec.didHabit ? "showed up" : "reflected"}`}
                 className="press relative aspect-square rounded-xl"
               >
-                <span className={`${tile} font-medium ${rec.didHabit ? YES_TILE : NO_TILE}`}>{day}</span>
+                <span
+                  className={`${tile} font-medium ${rec.didHabit ? YES_TILE : NO_TILE} ${turned ? "" : "arrive"}`}
+                  style={turned ? undefined : { animationDelay: waveDelay(key) }}
+                >
+                  {day}
+                </span>
               </button>
             )
           })}
-        </div>
+        </motion.div>
       </div>
 
       {/* legend */}
