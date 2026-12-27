@@ -6,6 +6,8 @@ import {
   PlantDefs,
   GroundShadow,
   PremiumPot,
+  Roots,
+  SunBloom,
   PlantStageBody,
   PLANT_GLOW,
   PLANT_GLOW_BASE,
@@ -20,8 +22,10 @@ interface PlantVisualProps {
   growth: Pick<Growth, "stage" | "reflections" | "dormant">
   /** springs the plant in and pulses the glow (onboarding reveal, new stage, waking up) */
   animateIn?: boolean
-  /** draws the roots in slowly — used after a check-in */
-  growRoots?: boolean
+  /** sends warm light down the roots as they grow. Needs `alive` */
+  glowRoots?: boolean
+  /** when it turns true, the plant springs up as if it just had a drink. Needs `alive` */
+  perk?: boolean
   /** full leaf color whatever the reflections, for plants that aren't the user's own */
   vivid?: boolean
   /** moves in the wind. "tap" also lets people touch it */
@@ -44,7 +48,7 @@ function describe(type: PlantType, { stage, reflections, dormant }: PlantVisualP
 }
 
 /** The user's own plant: soft shadows, warm sun glow, and a pot you can see into. */
-export function PlantVisual({ type, growth, animateIn = false, growRoots = false, vivid = false, alive = false, reducedMotion = false, className }: PlantVisualProps) {
+export function PlantVisual({ type, growth, animateIn = false, glowRoots = false, perk = false, vivid = false, alive = false, reducedMotion = false, className }: PlantVisualProps) {
   const { stage, reflections, dormant } = growth
   const glow = useAnimationControls()
   const pulsed = useRef(false)
@@ -62,11 +66,12 @@ export function PlantVisual({ type, growth, animateIn = false, growRoots = false
 
   return (
     <div className={cn("relative flex items-end justify-center", className)}>
-      <svg viewBox="0 0 64 66" className="h-full w-full overflow-visible" role="img" aria-label={describe(type, growth)}>
+      {animate && !dormant && stage !== "seed" && <SunBloom key={stage} delay={0.9} />}
+      <svg viewBox="0 0 64 66" className="relative h-full w-full overflow-visible" role="img" aria-label={describe(type, growth)}>
         <PlantDefs reflections={vivid ? 15 : reflections} dormant={dormant} />
         <motion.ellipse {...PLANT_GLOW} fill="url(#pl-sun)" initial={{ opacity: glowOpacity }} animate={glow} />
         <GroundShadow />
-        <PremiumPot reflections={reflections} growRoots={growRoots && !reducedMotion} />
+        <PremiumPot reflections={reflections} bare={living} />
         {/* swap only the plant when it changes; pot + glow stay put */}
         {!living && (
           <AnimatePresence mode="wait" initial={false}>
@@ -82,7 +87,15 @@ export function PlantVisual({ type, growth, animateIn = false, growRoots = false
           </AnimatePresence>
         )}
       </svg>
-      {living && <LivingPlant type={type} growth={growth} animateIn={animate} tappable={alive === "tap"} />}
+      {living && (
+        <>
+          {/* on their own, so growing them doesn't redraw the pot and its shadow */}
+          <svg viewBox="0 0 64 66" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+            <Roots reflections={reflections} moving glow={glowRoots} />
+          </svg>
+          <LivingPlant type={type} growth={growth} animateIn={animate} tappable={alive === "tap"} perk={perk} />
+        </>
+      )}
     </div>
   )
 }

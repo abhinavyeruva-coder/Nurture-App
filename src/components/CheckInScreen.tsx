@@ -245,6 +245,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             key="ritual"
             phase={step === 3 ? "absorb" : step === 4 ? "reply" : "done"}
             plantType={plantType}
+            didHabit={didHabit ?? false}
             before={before}
             growth={growth}
             wokeUp={wokeUp}

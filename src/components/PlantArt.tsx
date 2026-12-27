@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react"
 import { motion } from "motion/react"
-import { ROOT_LEVELS, type GrowthStage } from "@/lib/growth"
+import { rootLengths, type GrowthStage } from "@/lib/growth"
 import type { PlantType } from "@/lib/profile"
 
 // ===========================================================================
@@ -14,6 +14,13 @@ import type { PlantType } from "@/lib/profile"
 //  - `dormant` mutes the colors and lets the plant droop. Roots never change.
 // ===========================================================================
 
+/** Scales and turns an SVG part from its bottom middle. Motion ignores `transformOrigin` on SVG parts and uses the center. */
+const FROM_BASE = { originX: 0.5, originY: 1 }
+/** A stem takes its time coming up, and the leaves start opening before it's done. */
+const RISE = { type: "spring" as const, stiffness: 42, damping: 13 }
+const PACE = 0.72
+/** Looser than SPRING, so leaves overshoot a little as they open. */
+const UNFURL = { type: "spring" as const, stiffness: 95, damping: 9.5 }
 const SPRING = { type: "spring" as const, stiffness: 80, damping: 14 }
 
 /** Sun-glow geometry + resting opacity, shared so Home + picker match. */
@@ -87,6 +94,10 @@ export function PlantDefs({ reflections, dormant = false }: { reflections: numbe
       <radialGradient id="pl-soil" cx="50%" cy="38%" r="65%">
         <stop offset="0%" stopColor="oklch(0.36 0.045 56)" />
         <stop offset="100%" stopColor="oklch(0.26 0.035 50)" />
+      </radialGradient>
+      <radialGradient id="pl-ember" cx="50%" cy="40%" r="50%">
+        <stop offset="0%" stopColor="oklch(0.72 0.14 62)" stopOpacity="0.62" />
+        <stop offset="100%" stopColor="oklch(0.62 0.13 52)" stopOpacity="0" />
       </radialGradient>
       <linearGradient id="pl-seed" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor="oklch(0.62 0.07 76)" />
@@ -189,41 +200,86 @@ export function GroundShadow() {
   return <ellipse cx="32" cy="64.4" rx="19" ry="2.4" fill="url(#pl-ground)" />
 }
 
-/** Roots by level, drawn from the soil line down. Each level keeps the last one's shape. */
-const ROOTS: string[][] = [
-  ["M32 51 C32.4 52.4 31.7 53.4 32 54.8"],
-  [
-    "M32 51 C32.5 53 31.5 55 32 57.4",
-    "M31.7 51.4 C30.8 53 29.4 53.8 28.5 55.6",
-    "M32.3 51.4 C33.3 53 34.6 53.6 35.6 55.3",
-  ],
-  [
-    "M32 51 C32.6 54 31.4 57 32 60.2",
-    "M31.7 51.4 C30.6 53.6 28.8 55 27.7 58.4",
-    "M32.3 51.4 C33.5 53.6 35.2 54.8 36.4 58.2",
-    "M31.5 51.2 C29.4 52.2 27 52.6 25 54.6",
-    "M32.5 51.2 C34.6 52.2 37 52.4 39 54.3",
-  ],
-  [
-    "M32 51 C32.6 54 31.4 57.4 32 61.2",
-    "M31.7 51.4 C30.6 53.6 28.6 55.4 27.3 60.4",
-    "M32.3 51.4 C33.5 53.6 35.4 55.2 36.8 60.2",
-    "M31.5 51.2 C29.2 52.2 25.8 52.8 23.6 57",
-    "M32.5 51.2 C34.8 52.2 38.2 52.6 40.4 56.7",
-    "M29.4 55.2 C28 56 26.2 56.6 25.2 59.2",
-    "M34.8 55 C36.2 55.8 38 56.4 38.9 58.9",
-    "M32 56 C31 57.4 30 58.6 29.7 60.6",
-    "M32 56 C33 57.4 34 58.6 34.4 60.6",
-  ],
+/** Every root at full length, from the soil line down. `rootLengths` says how much of each shows. */
+const ROOTS = [
+  "M32 51 C32.6 54 31.4 57.4 32 61.2",
+  "M31.7 51.4 C30.6 53.6 28.6 55.4 27.3 60.4",
+  "M32.3 51.4 C33.5 53.6 35.4 55.2 36.8 60.2",
+  "M31.5 51.2 C29.2 52.2 25.8 52.8 23.6 57",
+  "M32.5 51.2 C34.8 52.2 38.2 52.6 40.4 56.7",
+  "M29.4 55.2 C28 56 26.2 56.6 25.2 59.2",
+  "M34.8 55 C36.2 55.8 38 56.4 38.9 58.9",
+  "M32 56 C31 57.4 30 58.6 29.7 60.6",
+  "M32 56 C33 57.4 34 58.6 34.4 60.6",
 ]
-const ROOT_WIDTH = [0.6, 0.7, 0.8, 0.9]
+const ROOT_COLOR = "oklch(0.82 0.055 82)"
+
+/**
+ * What reflecting grows. With `moving`, the roots reach further when
+ * `reflections` goes up, and `glow` sends warm light down them first.
+ */
+export function Roots({ reflections, moving = false, glow = false }: { reflections: number; moving?: boolean; glow?: boolean }) {
+  const lengths = rootLengths(reflections)
+  const width = lerp(0.6, 0.9, Math.min(Math.max(reflections - 1, 0) / 14, 1))
+  if (!moving) {
+    return (
+      <g stroke={ROOT_COLOR} strokeWidth={width} strokeLinecap="round" fill="none">
+        {ROOTS.map((d, i) => lengths[i] > 0 && <path key={d} d={d} {...(lengths[i] < 1 && { pathLength: 1, strokeDasharray: `${lengths[i]} 1` })} />)}
+      </g>
+    )
+  }
+  // the main roots light up first, then the ones that fork off them
+  const wait = (i: number) => (i < 5 ? i * 0.07 : 0.55 + (i - 5) * 0.06)
+  return (
+    <g strokeLinecap="round" fill="none">
+      {glow && (
+        <motion.ellipse cx="32" cy="55.5" rx="11" ry="6.6" fill="url(#pl-ember)" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.8, 0] }} transition={{ duration: 3, times: [0, 0.35, 0.65, 1], ease: "easeInOut" }} />
+      )}
+      {ROOTS.map((d, i) => (
+        <motion.path
+          key={d}
+          d={d}
+          stroke={ROOT_COLOR}
+          strokeWidth={width}
+          initial={false}
+          // without the wider gap, a root that hasn't started shows a dot at its far end
+          animate={{ pathSpacing: 2, pathLength: lengths[i], opacity: lengths[i] > 0 ? 1 : 0 }}
+          transition={{ duration: 1.2, delay: (glow ? 0.7 : 0.2) + wait(i) * 0.5, ease: [0.3, 0, 0.2, 1], opacity: { duration: 0.2, delay: glow ? 0.7 : 0.2 } }}
+        />
+      ))}
+      {glow &&
+        ROOTS.map(
+          (d, i) =>
+            lengths[i] > 0 && (
+              <g key={d} stroke="oklch(0.8 0.15 72)">
+                {[
+                  [2.3, 0.3],
+                  [0.85, 1],
+                ].map(([w, strength]) => (
+                  <motion.path
+                    key={w}
+                    d={d}
+                    strokeWidth={w}
+                    initial={{ pathLength: 0, pathSpacing: 2, opacity: 0 }}
+                    animate={{ pathLength: lengths[i], opacity: [0, strength, strength, 0] }}
+                    transition={{
+                      pathLength: { duration: 1.5, delay: wait(i), ease: [0.3, 0, 0.2, 1] },
+                      opacity: { duration: 2.6, delay: wait(i), times: [0, 0.08, 0.6, 1] },
+                    }}
+                  />
+                ))}
+              </g>
+            ),
+        )}
+    </g>
+  )
+}
 
 /**
  * Gradient pot, soft drop shadow, terracotta lip, dark inner soil. The front is
- * cut away so the roots show: they're what reflecting grows.
+ * cut away so the roots show. `bare` leaves them out, for when they're drawn on top.
  */
-export function PremiumPot({ reflections, growRoots = false }: { reflections: number; growRoots?: boolean }) {
-  const level = ROOT_LEVELS.filter((n) => reflections >= n).length
+export function PremiumPot({ reflections, bare = false }: { reflections: number; bare?: boolean }) {
   return (
     <g>
       <path
@@ -237,26 +293,54 @@ export function PremiumPot({ reflections, growRoots = false }: { reflections: nu
         stroke="oklch(0.36 0.05 52)"
         strokeWidth="0.5"
       />
-      {level > 0 && (
-        <g key={level} stroke="oklch(0.82 0.055 82)" strokeWidth={ROOT_WIDTH[level - 1]} strokeLinecap="round" fill="none">
-          {ROOTS[level - 1].map((d) =>
-            growRoots ? (
-              <motion.path
-                key={d}
-                d={d}
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: 1, opacity: 1 }}
-                transition={{ duration: 2, ease: "easeOut", delay: 0.25, opacity: { duration: 0.2, delay: 0.25 } }}
-              />
-            ) : (
-              <path key={d} d={d} />
-            ),
-          )}
-        </g>
-      )}
+      {!bare && <Roots reflections={reflections} />}
       <ellipse cx="32" cy="47.6" rx="17.4" ry="3.3" fill="url(#pl-lip)" />
       <ellipse cx="32" cy="47.9" rx="13.8" ry="2.4" fill="url(#pl-soil)" />
     </g>
+  )
+}
+
+/** Bits of soil thrown up around the stem: [how far sideways, how high, size]. */
+const CRUMBS = [
+  [-7.5, 4.2, 0.62], [-4.6, 7, 0.8], [-2.2, 4.6, 0.5], [2.4, 6.2, 0.6], [5, 7.4, 0.75], [8, 3.8, 0.55],
+]
+
+/** Soil giving way as something lands in it or pushes up through it. */
+export function SoilPuff({ delay }: { delay: number }) {
+  return (
+    <g fill="oklch(0.4 0.05 56)">
+      {CRUMBS.map(([x, y, r], i) => (
+        <motion.circle
+          key={i}
+          cx="32"
+          cy="47"
+          r={r}
+          initial={{ x: x * 0.25, y: 0, opacity: 0 }}
+          animate={{ x: [x * 0.25, x * 0.7, x], y: [0, -y, 0.6], opacity: [0, 1, 1, 0] }}
+          transition={{
+            duration: 0.5 + y * 0.025,
+            delay: delay + (i % 3) * 0.03,
+            x: { duration: 0.5 + y * 0.025, delay: delay + (i % 3) * 0.03, ease: "linear" },
+            // up slowing down, down speeding up
+            y: { duration: 0.5 + y * 0.025, delay: delay + (i % 3) * 0.03, ease: ["easeOut", "easeIn"] },
+            opacity: { duration: 0.5 + y * 0.025, delay: delay + (i % 3) * 0.03, times: [0, 0.08, 0.92, 1] },
+          }}
+        />
+      ))}
+    </g>
+  )
+}
+
+/** One slow bloom of sunlight behind the plant, for the moments that matter. */
+export function SunBloom({ delay }: { delay: number }) {
+  return (
+    <motion.div
+      className="halo pointer-events-none absolute -inset-[30%]"
+      initial={{ opacity: 0, transform: "scale(0.35)" }}
+      animate={{ opacity: [0, 1, 0.75, 0], transform: ["scale(0.35)", "scale(0.95)", "scale(1.12)", "scale(1.35)"] }}
+      transition={{ duration: 2.4, delay, times: [0, 0.3, 0.6, 1], ease: "easeOut" }}
+      aria-hidden
+    />
   )
 }
 
@@ -276,7 +360,7 @@ function Stem({ d, width, gradId = "fl-stem", animate }: { d: string; width: num
       fill="none"
       initial={{ pathLength: 0, opacity: 0 }}
       animate={{ pathLength: 1, opacity: 1 }}
-      transition={{ pathLength: SPRING, opacity: { duration: 0.2 } }}
+      transition={{ pathLength: RISE, opacity: { duration: 0.2 } }}
     />
   )
 }
@@ -320,10 +404,11 @@ function Leaf({ x, y, rot, scale, path = LEAF_TEARDROP, gradId = "fl-leaf", hl, 
   return (
     <g transform={`translate(${x} ${y}) rotate(${rot})`}>
       <motion.g
-        style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
-        initial={{ scale: 0, opacity: 0 }}
-        animate={{ scale, opacity: 1 }}
-        transition={{ ...SPRING, delay, opacity: { duration: 0.25, delay } }}
+        style={FROM_BASE}
+        // folded up against the stem, then opens out past where it rests and back
+        initial={{ scaleX: scale * 0.25, scaleY: scale * 0.3, rotate: rot * -0.7, opacity: 0 }}
+        animate={{ scaleX: scale, scaleY: scale, rotate: 0, opacity: 1 }}
+        transition={{ ...UNFURL, delay: delay * PACE, opacity: { duration: 0.18, delay: delay * PACE } }}
       >
         {content}
       </motion.g>
@@ -332,15 +417,15 @@ function Leaf({ x, y, rot, scale, path = LEAF_TEARDROP, gradId = "fl-leaf", hl, 
 }
 
 /** Generic spring-in group for an "accent" (bloom, bud, canopy, starflower). */
-function Pop({ children, origin = "50% 100%", animate, delay }: { children: ReactNode; origin?: string; animate: boolean; delay: number }) {
+function Pop({ children, centered = false, animate, delay }: { children: ReactNode; centered?: boolean; animate: boolean; delay: number }) {
   if (!useDrawn("head")) return null
   if (!animate) return <g>{children}</g>
   return (
     <motion.g
-      style={{ transformBox: "fill-box", transformOrigin: origin }}
+      style={centered ? undefined : FROM_BASE}
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ ...SPRING, delay, opacity: { duration: 0.3, delay } }}
+      transition={{ ...SPRING, delay: delay * PACE, opacity: { duration: 0.3, delay: delay * PACE } }}
     >
       {children}
     </motion.g>
@@ -351,6 +436,9 @@ function Pop({ children, origin = "50% 100%", animate, delay }: { children: Reac
 // Shared SEED stage — a soft brown seed mostly buried in the soil, only its
 // top peeking out, with a small contact shadow. Used by every plant.
 // ===========================================================================
+
+/** Seconds before the seed falls, once the screen has settled. */
+const DROP_DELAY = 0.35
 
 /** `drop` plays the planting: the seed falls in from above, then soil closes over it. */
 export function SeedStage({ animate, drop = false }: { animate: boolean; drop?: boolean }) {
@@ -365,10 +453,15 @@ export function SeedStage({ animate, drop = false }: { animate: boolean; drop?: 
       <On layer="stem">
         {animate ? (
           <motion.g
-            style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
-            initial={{ y: drop ? -44 : -5, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={drop ? { ...SPRING, delay: 0.35, opacity: { duration: 0.3, delay: 0.35 } } : SPRING}
+            style={FROM_BASE}
+            initial={{ y: drop ? -44 : -5, rotate: drop ? -50 : 0, opacity: 0 }}
+            // falls, squashes on landing, hops once and settles
+            animate={drop ? { y: [-44, 0, 0, -3.4, 0], rotate: [-50, 8, 8, -4, 0], scaleY: [1.06, 1, 0.78, 1.05, 1], scaleX: [0.96, 1, 1.16, 0.98, 1], opacity: 1 } : { y: 0, opacity: 1 }}
+            transition={
+              drop
+                ? { duration: 1.05, delay: DROP_DELAY, times: [0, 0.46, 0.55, 0.76, 1], ease: ["easeIn", "easeOut", "easeOut", "easeIn"], opacity: { duration: 0.2, delay: DROP_DELAY } }
+                : SPRING
+            }
           >
             {seed}
           </motion.g>
@@ -378,11 +471,12 @@ export function SeedStage({ animate, drop = false }: { animate: boolean; drop?: 
       </On>
       <On layer="ground">
         {/* soil mound buries the lower ~75% of the seed */}
+        {drop && animate && <SoilPuff delay={DROP_DELAY + 0.48} />}
         <motion.g
-          style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
+          style={FROM_BASE}
           initial={drop && animate ? { scaleY: 0, opacity: 0 } : false}
           animate={{ scaleY: 1, opacity: 1 }}
-          transition={{ delay: 1.15, duration: 0.55, ease: "easeOut" }}
+          transition={{ type: "spring", stiffness: 130, damping: 11, delay: DROP_DELAY + 0.95, opacity: { duration: 0.15, delay: DROP_DELAY + 0.95 } }}
         >
           <path d="M24.5 48 Q32 43.4 39.5 48 Q32 49.3 24.5 48 Z" fill="url(#pl-soil)" />
           {/* soft contact shadow where the seed meets the soil */}
@@ -414,7 +508,7 @@ function Bloom({ animate, delay }: { animate: boolean; delay: number }) {
   const cx = 32
   const cy = 10.5
   return (
-    <Pop origin="50% 50%" animate={animate} delay={delay}>
+    <Pop centered animate={animate} delay={delay}>
       <g filter="url(#pl-shadow-leaf)">
         {[36, 108, 180, 252, 324].map((a) => (
           <ellipse key={`b${a}`} cx={cx} cy={cy - 5.8} rx="3.5" ry="5.7" fill="url(#fl-petal-back)" transform={`rotate(${a} ${cx} ${cy})`} />
@@ -552,7 +646,7 @@ function Starflower({ animate, delay }: { animate: boolean; delay: number }) {
   const cy = 31
   if (useContext(Dormant)) return null
   return (
-    <Pop origin="50% 50%" animate={animate} delay={delay}>
+    <Pop centered animate={animate} delay={delay}>
       {[0, 60, 120, 180, 240, 300].map((a) => (
         <ellipse key={a} cx={cx} cy={cy - 2.3} rx="1.2" ry="2.4" fill="url(#succ-star)" transform={`rotate(${a} ${cx} ${cy})`} />
       ))}
@@ -706,7 +800,7 @@ function HerbStage({ stage, animate }: { stage: GrowthStage; animate: boolean })
           {herbLeaf(30.8, 24, -44, 0.72, true, animate, 1.0)}
           {herbLeaf(33.2, 24, 44, 0.72, true, animate, 1.1)}
           {!dormant && (
-            <Pop origin="50% 100%" animate={animate} delay={1.2}>
+            <Pop animate={animate} delay={1.2}>
               {whiteBuds(24, 18)}
               {whiteBuds(40, 18)}
               {whiteBuds(32, 18)}
@@ -749,7 +843,7 @@ function Canopy({ cx, cy, animate, delay, blossoms }: { cx: number; cy: number; 
     { dx: 0, dy: -1, r: 7, deep: false },
   ]
   return (
-    <Pop origin="50% 100%" animate={animate} delay={delay}>
+    <Pop animate={animate} delay={delay}>
       <g filter="url(#pl-shadow-leaf)">
         {blobs.map((b, i) => (
           <circle key={i} cx={cx + b.dx} cy={cy + b.dy} r={b.r} fill={b.deep ? "url(#tree-leaf-deep)" : "url(#tree-leaf)"} />

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import type { BackupProps } from "@/components/BackupPanel"
 import { InstallTip } from "@/components/InstallTip"
-import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SeedStage } from "@/components/PlantArt"
+import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SeedStage, SunBloom } from "@/components/PlantArt"
 import { PlantVisual } from "@/components/PlantVisual"
 import { PrivacySheet } from "@/components/PrivacySheet"
 import { SupportScreen } from "@/components/SupportScreen"
@@ -420,6 +420,7 @@ function PlantingMoment({ name, habit, remindFor, onStart }: {
         {/* the same pot that's waiting on Home, so it feels like one plant */}
         <div className="relative aspect-square h-[clamp(10rem,calc(var(--app-height,100dvh)*0.33),19rem)]">
           <div className="halo breathe absolute -inset-[16%]" aria-hidden />
+          {!reduce && <SunBloom delay={1.25} />}
           <svg viewBox="0 0 64 66" className="relative h-full w-full overflow-visible" role="img" aria-label="Planting a seed">
             <PlantDefs reflections={0} />
             <GroundShadow />

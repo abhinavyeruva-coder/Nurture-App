@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { toDateKey, type CheckInRecord } from "../src/lib/checkins.ts"
-import { growthOn } from "../src/lib/growth.ts"
+import { growthOn, rootLengths } from "../src/lib/growth.ts"
 
 const day = (n: number) => `2026-06-${String(n).padStart(2, "0")}`
 
@@ -80,4 +80,16 @@ test("check-ins can be stored in any order, and across a clock change", () => {
   }))
   assert.equal(growthOn(across, "2026-11-02").streak, 3)
   assert.equal(growthOn(across, "2026-11-04").grace, true)
+})
+
+test("every reflection up to 15 grows the roots, and none ever shrink", () => {
+  assert.ok(rootLengths(0).every((l) => l === 0))
+  for (let n = 1; n <= 15; n++) {
+    const before = rootLengths(n - 1)
+    const after = rootLengths(n)
+    assert.ok(after.every((l, i) => l >= before[i] && l <= 1), `shrank at ${n}`)
+    assert.ok(after.some((l, i) => l - before[i] > 0.04), `nothing visible at ${n}`)
+  }
+  assert.ok(rootLengths(15).every((l) => l === 1))
+  assert.deepEqual(rootLengths(40), rootLengths(15))
 })

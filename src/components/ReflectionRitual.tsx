@@ -1,8 +1,9 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { AiLabel } from "@/components/AiLabel"
 import { LeafSpiral } from "@/components/LeafSpiral"
 import { PlantVisual } from "@/components/PlantVisual"
+import { FALL, Watering } from "@/components/Watering"
 import { Button } from "@/components/ui/button"
 import type { Growth } from "@/lib/growth"
 import { EASE } from "@/lib/motion"
@@ -15,6 +16,8 @@ export type RitualPhase = "absorb" | "reply" | "done"
 interface ReflectionRitualProps {
   phase: RitualPhase
   plantType: PlantType
+  /** a Yes waters the plant; a No sends its roots deeper */
+  didHabit: boolean
   /** the plant as it was before this check-in, shown until the last phase */
   before: Growth
   growth: Growth
@@ -36,9 +39,19 @@ const PLANT_SPRING = { type: "spring", stiffness: 70, damping: 17 } as const
  * on screen throughout: leaves circle it while the AI thinks, it rises to make
  * room for the reply, then settles back to show what changed.
  */
-export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, reply, title, subtitle, extra, onContinue, onExit }: ReflectionRitualProps) {
+export function ReflectionRitual({ phase, plantType, didHabit, before, growth, wokeUp, reply, title, subtitle, extra, onContinue, onExit }: ReflectionRitualProps) {
   const reduce = useReducedMotion() ?? false
   const done = phase === "done"
+
+  // The plant glides back first. Then the water lands, or the light reaches the
+  // roots, and only then does anything change: cause before effect.
+  const [changed, setChanged] = useState(false)
+  useEffect(() => {
+    if (!done) return
+    const t = setTimeout(() => setChanged(true), reduce ? 0 : (didHabit ? ARRIVE + FALL + 0.15 : ARRIVE) * 1000)
+    return () => clearTimeout(t)
+  }, [done, didHabit, reduce])
+  const newPlant = growth.stage !== before.stage || wokeUp
 
   return (
     <motion.div
@@ -64,9 +77,10 @@ export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, rep
             <div className="space-3d relative h-full w-full">
               <PlantVisual
                 type={plantType}
-                growth={done ? growth : before}
-                animateIn={done && (growth.stage !== before.stage || wokeUp)}
-                growRoots={done}
+                growth={changed ? growth : before}
+                animateIn={changed && newPlant}
+                glowRoots={changed && !didHabit}
+                perk={changed && didHabit && !newPlant}
                 alive
                 reducedMotion={reduce}
                 className="relative h-full w-full"
@@ -74,6 +88,7 @@ export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, rep
               <AnimatePresence>
                 {phase === "absorb" && <LeafSpiral key="leaves" type={plantType} young={before.stage === "seed"} reduce={reduce} />}
               </AnimatePresence>
+              {done && didHabit && !reduce && <Watering start={ARRIVE} />}
             </div>
           </div>
         </motion.div>
@@ -121,6 +136,9 @@ export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, rep
     </motion.div>
   )
 }
+
+/** Seconds for the plant to be back in the middle of the screen. */
+const ARRIVE = 0.6
 
 /** The reply, set like a handwritten note: no box, just words coming into focus. */
 function Note({ reply, reduce }: { reply: ReflectResult; reduce: boolean }) {

@@ -48,7 +48,7 @@ export function PatternsSection({ checkIns, when, why }: PatternsSectionProps) {
             {ROOT_NAMES[patterns.roots.level]}.{" "}
             {patterns.roots.next === null
               ? "They've gone as deep as they go."
-              : `${patterns.roots.next} more reflection${patterns.roots.next === 1 ? "" : "s"} and they go deeper.`}
+              : `${patterns.roots.next} more reflection${patterns.roots.next === 1 ? "" : "s"} until ${ROOT_NAMES[patterns.roots.level + 1].toLowerCase()}.`}
             <span className="mt-2.5 flex gap-1" aria-hidden>
               {ROOT_LEVELS.map((n, i) => (
                 <span key={n} className={"h-1 flex-1 rounded-full " + (i < patterns.roots.level ? "bg-primary" : "bg-primary/12")} />

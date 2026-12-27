@@ -12,8 +12,31 @@ const GRACE_DAYS = 1
 /** Days in a row it takes to wake a dormant plant. */
 export const REVIVE_DAYS = 2
 
-/** Reflections needed for each root level. */
+/** Reflections needed for each root level, which is what Patterns names. The roots themselves grow every time. */
 export const ROOT_LEVELS = [1, 3, 7, 15]
+
+/** For each root in the drawing: the reflection it starts at, the one that finishes it, and how long it starts out. */
+const ROOT_GROWTH = [
+  [1, 12, 0.34],
+  [2, 13, 0.25],
+  [3, 14, 0.25],
+  [4, 14, 0.25],
+  [5, 15, 0.25],
+  // these branch off the ones above, once those have grown past the fork
+  [8, 15, 0.2],
+  [9, 15, 0.2],
+  [7, 15, 0.2],
+  [10, 15, 0.2],
+]
+
+/** How much of each root shows, 0 to 1. Every reflection up to 15 makes at least one of them longer. */
+export function rootLengths(reflections: number): number[] {
+  return ROOT_GROWTH.map(([start, full, first]) => {
+    if (reflections < start) return 0
+    if (reflections >= full) return 1
+    return first + ((1 - first) * (reflections - start)) / (full - start)
+  })
+}
 
 export interface Growth {
   /** days shown up without a real gap; "No" days neither add nor break it */
