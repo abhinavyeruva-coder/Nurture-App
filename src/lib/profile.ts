@@ -4,6 +4,21 @@ import type { CheckInRecord } from "./checkins"
 
 export type PlantType = "succulent" | "flower" | "herb" | "sapling"
 
+/** A fully grown plant, kept in the greenhouse with everything they wrote. */
+export interface HarvestedPlant {
+  plant: PlantType
+  habit: string
+  whyItMatters: string
+  when: string
+  /** when it was planted (ISO) */
+  plantedAt: string
+  /** local calendar day it was harvested, `YYYY-MM-DD` */
+  harvestedOn: string
+  growthDays: number
+  reflections: number
+  checkIns: CheckInRecord[]
+}
+
 /** Persisted user profile — the single source of truth, stored in localStorage. */
 export interface UserProfile {
   name: string
@@ -14,6 +29,8 @@ export interface UserProfile {
   onboardedAt: string
   /** everything about the plant is worked out from these — see growth.ts */
   checkIns: CheckInRecord[]
+  /** finished plants, oldest first */
+  greenhouse: HarvestedPlant[]
 }
 
 /** The fields collected during onboarding (before defaults are filled in). */
@@ -36,6 +53,8 @@ export function loadProfile(): UserProfile | null {
     // Minimal shape check — a valid onboarded user always has a name + habit.
     if (!p || typeof p.name !== "string" || typeof p.habit !== "string") return null
     if (!Array.isArray(p.checkIns)) p.checkIns = []
+    // Profiles saved before the greenhouse existed don't have one.
+    if (!Array.isArray(p.greenhouse)) p.greenhouse = []
     return p
   } catch {
     return null
@@ -61,5 +80,6 @@ export function createProfile(data: OnboardingData): UserProfile {
     plant: data.plant,
     onboardedAt: new Date().toISOString(),
     checkIns: [],
+    greenhouse: [],
   }
 }

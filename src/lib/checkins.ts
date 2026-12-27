@@ -14,6 +14,8 @@ export interface CheckInRecord {
   reason: string
   /** the AI friend's reply (absent if it never arrived or support was shown) */
   aiResponse?: string
+  /** local hour (0-23) it was finished; absent on older check-ins. Never sent to the AI */
+  hour?: number
 }
 
 /** Local-time `YYYY-MM-DD` key for a Date. */

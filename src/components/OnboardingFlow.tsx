@@ -17,6 +17,13 @@ interface OnboardingFlowProps {
   onComplete: (profile: UserProfile) => void
   /** someone bringing back a plant they already had */
   onRestore: BackupProps["onRestore"]
+  /** planting again after a harvest: skips the questions we already know the answer to */
+  replant?: {
+    /** "again" keeps the habit and goes straight to choosing a plant */
+    kind: "new" | "again"
+    profile: UserProfile
+    onCancel: () => void
+  }
 }
 
 // Steps 0..6 → screens 1..7. The progress dots only count screens 2–6 (steps 1–5).
@@ -35,12 +42,14 @@ const PLANT_OPTIONS: { id: PlantType; name: string }[] = [
 const inputBase =
   "w-full rounded-2xl border-none bg-card px-4 text-base shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-export function OnboardingFlow({ onComplete, onRestore }: OnboardingFlowProps) {
-  const [step, setStep] = useState(0)
-  const [name, setName] = useState("")
-  const [habit, setHabit] = useState("")
-  const [why, setWhy] = useState("")
-  const [when, setWhen] = useState("")
+export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlowProps) {
+  const known = replant?.kind === "again" ? replant.profile : undefined
+  const firstStep = !replant ? 0 : known ? 5 : 2
+  const [step, setStep] = useState(firstStep)
+  const [name, setName] = useState(replant?.profile.name ?? "")
+  const [habit, setHabit] = useState(known?.habit ?? "")
+  const [why, setWhy] = useState(known?.whyItMatters ?? "")
+  const [when, setWhen] = useState(known?.when ?? "")
   const [plant, setPlant] = useState<PlantType | "">("")
   const [support, setSupport] = useState(false)
 
@@ -53,6 +62,10 @@ export function OnboardingFlow({ onComplete, onRestore }: OnboardingFlowProps) {
     setStep((s) => Math.min(LAST_STEP, s + 1))
   }
   const back = () => {
+    if (replant && step === firstStep) {
+      replant.onCancel()
+      return
+    }
     setDirection(-1)
     setStep((s) => Math.max(0, s - 1))
   }
@@ -78,7 +91,7 @@ export function OnboardingFlow({ onComplete, onRestore }: OnboardingFlowProps) {
   }
 
   const showHeader = step >= 1
-  const showDots = step >= 1 && step <= 5
+  const showDots = step >= 1 && step <= 5 && !known
 
   if (support) {
     return (
@@ -108,7 +121,7 @@ export function OnboardingFlow({ onComplete, onRestore }: OnboardingFlowProps) {
           </button>
           {showDots && (
             <div className="flex flex-1 items-center justify-center gap-1.5">
-              {[1, 2, 3, 4, 5].map((d) => (
+              {[1, 2, 3, 4, 5].filter((d) => d >= firstStep).map((d) => (
                 <span
                   key={d}
                   className={
@@ -124,7 +137,7 @@ export function OnboardingFlow({ onComplete, onRestore }: OnboardingFlowProps) {
         </div>
       )}
 
-      <AnimatePresence mode="wait" custom={direction}>
+      <AnimatePresence mode="wait" custom={direction} initial={false}>
         {/* Screen 1 — Welcome */}
         {step === 0 && (
           <motion.div
@@ -174,7 +187,7 @@ export function OnboardingFlow({ onComplete, onRestore }: OnboardingFlowProps) {
           <motion.div key="habit" {...glide} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col justify-center gap-5">
               <div className="space-y-2 text-center">
-                <h2 className="heading text-[1.75rem] leading-tight text-foreground">What's the one habit you want to grow?</h2>
+                <h2 className="heading text-[1.75rem] leading-tight text-foreground">{replant ? "What do you want to grow next?" : "What's the one habit you want to grow?"}</h2>
                 <p className="text-sm text-muted-foreground">One thing at a time. Make it specific.</p>
               </div>
               <Textarea

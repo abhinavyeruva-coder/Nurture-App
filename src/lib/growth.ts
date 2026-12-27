@@ -12,6 +12,9 @@ const GRACE_DAYS = 1
 /** Days in a row it takes to wake a dormant plant. */
 export const REVIVE_DAYS = 2
 
+/** Reflections needed for each root level. */
+export const ROOT_LEVELS = [1, 3, 7, 15]
+
 export interface Growth {
   /** days shown up without a real gap; "No" days neither add nor break it */
   streak: number

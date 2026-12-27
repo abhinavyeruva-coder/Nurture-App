@@ -11,8 +11,21 @@ const profile: UserProfile = {
   plant: "herb",
   onboardedAt: "2026-06-01T12:00:00.000Z",
   checkIns: [
-    { date: "2026-06-01", didHabit: true, howItWent: "calm “ish” 🌱", reason: "tea", aiResponse: "Nice." },
+    { date: "2026-06-01", didHabit: true, howItWent: "calm “ish” 🌱", reason: "tea", aiResponse: "Nice.", hour: 21 },
     { date: "2026-06-02", didHabit: false, howItWent: "too tired", reason: "" },
+  ],
+  greenhouse: [
+    {
+      plant: "flower",
+      habit: "Draw",
+      whyItMatters: "fun",
+      when: "Morning",
+      plantedAt: "2026-04-01T12:00:00.000Z",
+      harvestedOn: "2026-05-31",
+      growthDays: 40,
+      reflections: 44,
+      checkIns: [{ date: "2026-04-02", didHabit: true, howItWent: "good", reason: "pens" }],
+    },
   ],
 }
 
@@ -46,4 +59,23 @@ test("unknown fields are dropped and repeated days are merged", () => {
   const restored = readBackup(altered({ admin: true, checkIns: [profile.checkIns[1], profile.checkIns[1]] }))
   assert.equal(restored?.checkIns.length, 1)
   assert.equal("admin" in restored!, false)
+})
+
+test("backups from before the greenhouse restore with an empty one", () => {
+  const data = JSON.parse(createBackup(profile))
+  delete data.profile.greenhouse
+  assert.deepEqual(readBackup(JSON.stringify(data)), { ...profile, greenhouse: [] })
+})
+
+test("a damaged greenhouse or hour is refused too", () => {
+  const [plant] = profile.greenhouse
+  for (const change of [
+    { greenhouse: "none" },
+    { greenhouse: [{ ...plant, growthDays: -1 }] },
+    { greenhouse: [{ ...plant, harvestedOn: "soon" }] },
+    { greenhouse: [{ ...plant, checkIns: null }] },
+    { checkIns: [{ ...profile.checkIns[0], hour: 24 }] },
+  ]) {
+    assert.equal(readBackup(altered(change)), null, JSON.stringify(change).slice(0, 60))
+  }
 })

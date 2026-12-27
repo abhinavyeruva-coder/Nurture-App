@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react"
 import { motion } from "motion/react"
-import type { GrowthStage } from "@/lib/growth"
+import { ROOT_LEVELS, type GrowthStage } from "@/lib/growth"
 import type { PlantType } from "@/lib/profile"
 
 // ===========================================================================
@@ -35,8 +35,7 @@ const Dormant = createContext(false)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const oklch = (l: number, c: number, h: number) => `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${h.toFixed(1)})`
 
-/** Reflections needed for each root level, and for the deepest leaf color. */
-const ROOT_THRESHOLDS = [1, 3, 7, 15]
+/** Reflections needed for the deepest leaf color. */
 const FULL_COLOR_AT = 15
 
 /** All gradients + soft-shadow filters for every plant scene. */
@@ -206,7 +205,7 @@ const ROOT_WIDTH = [0.6, 0.7, 0.8, 0.9]
  * cut away so the roots show: they're what reflecting grows.
  */
 export function PremiumPot({ reflections, growRoots = false }: { reflections: number; growRoots?: boolean }) {
-  const level = ROOT_THRESHOLDS.filter((n) => reflections >= n).length
+  const level = ROOT_LEVELS.filter((n) => reflections >= n).length
   return (
     <g>
       <path

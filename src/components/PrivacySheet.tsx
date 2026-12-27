@@ -9,7 +9,7 @@ import { BottomSheet } from "@/components/BottomSheet"
 const SECTIONS: { title: string; body: string }[] = [
   {
     title: "What stays on your device",
-    body: "Your plant, your streak and every check-in are saved in this browser. There's no account, and we don't keep a copy. If you clear your browser data, they're gone unless you saved a backup. Safari can also clear them if you use it for 7 days without opening Nurture. A backup only goes where you put it.",
+    body: "Your plants, your streak and every check-in, with the hour you made it, are saved in this browser. There's no account, and we don't keep a copy. If you clear your browser data, they're gone unless you saved a backup. Safari can also clear them if you use it for 7 days without opening Nurture. A backup only goes where you put it.",
   },
   {
     title: "What gets sent for a reply",

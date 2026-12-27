@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
 import { AiLabel } from "@/components/AiLabel"
 import { BottomSheet } from "@/components/BottomSheet"
+import { PatternsSection } from "@/components/PatternsSection"
 import {
   type CheckInRecord,
   toDateKey,
@@ -10,8 +11,10 @@ import {
 
 interface GrowthLogScreenProps {
   goalName: string
+  when: string
+  why: string
   entries: CheckInRecord[]
-  /** today's date key */
+  /** today's date key; for a greenhouse plant, the day it was harvested */
   today: string
   onBack: () => void
 }
@@ -35,7 +38,7 @@ function formatLongDate(key: string): string {
   })
 }
 
-export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogScreenProps) {
+export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }: GrowthLogScreenProps) {
   // First day of the month currently in view; starts on the month containing today.
   const [viewMonth, setViewMonth] = useState(() => {
     const now = fromDateKey(today)
@@ -189,6 +192,8 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
         )}
         .
       </p>
+
+      <PatternsSection checkIns={entries} when={when} why={why} />
 
       <BottomSheet
         open={selected !== undefined}

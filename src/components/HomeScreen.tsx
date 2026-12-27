@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Share, ShieldCheck, type LucideIcon } from "lucide-react"
+import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Share, ShieldCheck, Warehouse, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import type { BackupProps } from "@/components/BackupPanel"
@@ -8,6 +8,7 @@ import { PlantVisual } from "@/components/PlantVisual"
 import { PrivacySheet } from "@/components/PrivacySheet"
 import { ShareButton } from "@/components/ShareButton"
 import { REVIVE_DAYS, type Growth } from "@/lib/growth"
+import { canHarvest } from "@/lib/greenhouse"
 import type { PlantType } from "@/lib/profile"
 import { STAGE_META } from "@/lib/stages"
 
@@ -21,6 +22,10 @@ export interface HomeScreenProps {
   checkedInToday: boolean
   onCheckIn: () => void
   onViewLog: () => void
+  /** how many plants are in the greenhouse; its link only shows once there is one */
+  greenhouseCount: number
+  onViewGreenhouse: () => void
+  onHarvest: () => void
   backup: BackupProps
   /** play the one-time onboarding → home reveal (plant grows, UI staggers in) */
   intro?: boolean
@@ -66,6 +71,9 @@ export function HomeScreen({
   checkedInToday,
   onCheckIn,
   onViewLog,
+  greenhouseCount,
+  onViewGreenhouse,
+  onHarvest,
   backup,
   intro = false,
   onIntroComplete,
@@ -149,6 +157,19 @@ export function HomeScreen({
           <p className="eyebrow mt-5 max-w-[18rem] truncate">{goalName}</p>
           <h2 className="heading mt-1 text-[1.75rem] leading-tight text-foreground">{STAGE_META[growth.stage].label}</h2>
 
+          {canHarvest(growth) ? (
+            <>
+              <p className="mt-1 text-sm text-muted-foreground">Fully grown, after {growth.growthDays} days of showing up</p>
+              <button
+                type="button"
+                onClick={onHarvest}
+                className="press mt-3 flex min-h-11 items-center gap-2 rounded-full bg-card px-5 text-sm font-semibold text-primary shadow-raised"
+              >
+                <Warehouse className="size-4" aria-hidden />
+                Move to your greenhouse
+              </button>
+            </>
+          ) : (
           <div className="mt-3 w-full max-w-[15rem]">
             <Progress value={progress} aria-label={growth.dormant ? "Progress to waking up" : "Progress to the next stage"} className="h-1.5 bg-primary/10" />
             <div className="mt-2 flex justify-between gap-3 text-[0.8125rem] font-medium tabular-nums text-muted-foreground">
@@ -156,6 +177,7 @@ export function HomeScreen({
               <span>{progress}%</span>
             </div>
           </div>
+          )}
         </motion.section>
 
         {/* everything else lives on one quiet surface */}
@@ -166,14 +188,10 @@ export function HomeScreen({
             <Stat icon={Droplet} color="text-sprout" label="Reflections" value={reflections} />
             <Stat icon={Leaf} color="text-primary" label="Longest" value={longestStreak} unit="day" />
           </dl>
-          <button
-            type="button"
-            onClick={onViewLog}
-            className="press flex min-h-12 w-full items-center justify-between rounded-b-3xl border-t border-hairline px-5 text-sm font-medium text-foreground hover:bg-well/60"
-          >
-            View growth log
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-          </button>
+          <nav className="flex divide-x divide-hairline border-t border-hairline">
+            <NavLink onClick={onViewLog}>{greenhouseCount > 0 ? "Growth log" : "View growth log"}</NavLink>
+            {greenhouseCount > 0 && <NavLink onClick={onViewGreenhouse}>Greenhouse</NavLink>}
+          </nav>
         </motion.section>
 
         {/* stays on screen when a short phone (or Safari's toolbars) makes Home scroll */}
@@ -197,6 +215,19 @@ export function HomeScreen({
           </Button>
         </motion.div>
     </div>
+  )
+}
+
+function NavLink({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="press flex min-h-12 flex-1 items-center justify-between px-5 text-sm font-medium text-foreground first:rounded-bl-3xl last:rounded-br-3xl hover:bg-well/60"
+    >
+      {children}
+      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+    </button>
   )
 }
 

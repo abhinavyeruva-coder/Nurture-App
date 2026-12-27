@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { AppFrame } from "@/components/AppFrame"
 import { HomeScreen } from "@/components/HomeScreen"
@@ -6,14 +6,18 @@ import { CheckInScreen, type CheckInAnswers } from "@/components/CheckInScreen"
 import { GrowthLogScreen } from "@/components/GrowthLogScreen"
 import { OnboardingFlow } from "@/components/OnboardingFlow"
 import type { CheckInRecord } from "@/lib/checkins"
+import { harvestAndReplant } from "@/lib/greenhouse"
 import { growthOn } from "@/lib/growth"
 import { screenMotion } from "@/lib/motion"
-import { loadProfile, saveProfile, type UserProfile } from "@/lib/profile"
+import { loadProfile, saveProfile, type HarvestedPlant, type UserProfile } from "@/lib/profile"
 import { buildReflectRequest, fetchReflection, journeyDayOn, pickFallback, type ReflectResult } from "@/lib/reflect"
 import { useKeyboard } from "@/lib/useKeyboard"
 import { useToday } from "@/lib/useToday"
 
-type Screen = "home" | "checkin" | "log"
+const GreenhouseScreen = lazy(() => import("@/components/GreenhouseScreen"))
+const HarvestScreen = lazy(() => import("@/components/HarvestScreen"))
+
+type Screen = "home" | "checkin" | "log" | "greenhouse" | "archive" | "harvest" | "replant"
 
 function App() {
   // Single source of truth — loaded from localStorage on first render.
@@ -21,6 +25,9 @@ function App() {
   const [screen, setScreen] = useState<Screen>("home")
   // One-time onboarding → home reveal (plant grows, UI staggers in).
   const [intro, setIntro] = useState(false)
+  const [replantKind, setReplantKind] = useState<"new" | "again">("new")
+  // The greenhouse plant whose log is open.
+  const [archived, setArchived] = useState<HarvestedPlant | null>(null)
 
   useKeyboard()
   const today = useToday()
@@ -44,8 +51,9 @@ function App() {
     if (hasProfile) navigator.storage?.persist?.().catch(() => {})
   }, [hasProfile])
 
-  const completeOnboarding = (p: UserProfile) => {
-    updateProfile(p)
+  // The first plant, or the next one after a harvest.
+  const plantSeed = (p: UserProfile) => {
+    updateProfile(profile ? harvestAndReplant(profile, p, today) : p)
     setIntro(true)
     setScreen("home")
   }
@@ -66,7 +74,7 @@ function App() {
 
   const handleCompleteCheckIn = (answers: CheckInAnswers) => {
     if (!profile) return
-    const record: CheckInRecord = { date: checkInDay.current, ...answers }
+    const record: CheckInRecord = { date: checkInDay.current, ...answers, hour: new Date().getHours() }
     updateProfile({
       ...profile,
       // one record per day — replace today's if it already exists
@@ -91,7 +99,7 @@ function App() {
       <AnimatePresence mode="wait">
         {!profile && (
           <motion.div key="onboarding" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            <OnboardingFlow onComplete={completeOnboarding} onRestore={restore} />
+            <OnboardingFlow onComplete={plantSeed} onRestore={restore} />
           </motion.div>
         )}
 
@@ -109,6 +117,9 @@ function App() {
                 setScreen("checkin")
               }}
               onViewLog={() => setScreen("log")}
+              greenhouseCount={profile.greenhouse.length}
+              onViewGreenhouse={() => setScreen("greenhouse")}
+              onHarvest={() => setScreen("harvest")}
               backup={{ profile, onRestore: restore }}
               intro={intro}
               onIntroComplete={() => setIntro(false)}
@@ -118,7 +129,7 @@ function App() {
 
         {profile && screen === "log" && (
           <motion.div key="log" {...screenMotion}>
-            <GrowthLogScreen goalName={profile.habit} entries={profile.checkIns} today={today} onBack={() => setScreen("home")} />
+            <GrowthLogScreen goalName={profile.habit} when={profile.when} why={profile.whyItMatters} entries={profile.checkIns} today={today} onBack={() => setScreen("home")} />
           </motion.div>
         )}
 
@@ -132,6 +143,65 @@ function App() {
               onComplete={handleCompleteCheckIn}
               onReply={handleReply}
               onExit={() => setScreen("home")}
+            />
+          </motion.div>
+        )}
+
+        {profile && screen === "greenhouse" && (
+          <motion.div key="greenhouse" {...screenMotion}>
+            <Suspense fallback={<div className="min-h-app" />}>
+              <GreenhouseScreen
+                plants={profile.greenhouse}
+                onBack={() => setScreen("home")}
+                onLookBack={(plant) => {
+                  setArchived(plant)
+                  setScreen("archive")
+                }}
+              />
+            </Suspense>
+          </motion.div>
+        )}
+
+        {screen === "archive" && archived && (
+          <motion.div key="archive" {...screenMotion}>
+            <GrowthLogScreen
+              goalName={archived.habit}
+              when={archived.when}
+              why={archived.whyItMatters}
+              entries={archived.checkIns}
+              today={archived.harvestedOn}
+              onBack={() => setScreen("greenhouse")}
+            />
+          </motion.div>
+        )}
+
+        {profile && screen === "harvest" && (
+          <motion.div key="harvest" {...screenMotion}>
+            <Suspense fallback={<div className="min-h-app" />}>
+              <HarvestScreen
+                plantType={profile.plant}
+                growth={growth}
+                habit={profile.habit}
+                onNewHabit={() => {
+                  setReplantKind("new")
+                  setScreen("replant")
+                }}
+                onSameHabit={() => {
+                  setReplantKind("again")
+                  setScreen("replant")
+                }}
+                onBack={() => setScreen("home")}
+              />
+            </Suspense>
+          </motion.div>
+        )}
+
+        {profile && screen === "replant" && (
+          <motion.div key="replant" {...screenMotion}>
+            <OnboardingFlow
+              onComplete={plantSeed}
+              onRestore={restore}
+              replant={{ kind: replantKind, profile, onCancel: () => setScreen("harvest") }}
             />
           </motion.div>
         )}
