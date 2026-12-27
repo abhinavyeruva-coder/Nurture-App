@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react"
+import { BackupPanel, type BackupProps } from "@/components/BackupPanel"
 import { BottomSheet } from "@/components/BottomSheet"
 
 // Every line here is a promise. If what api/reflect.ts sends, or Anthropic's
@@ -8,7 +9,7 @@ import { BottomSheet } from "@/components/BottomSheet"
 const SECTIONS: { title: string; body: string }[] = [
   {
     title: "What stays on your device",
-    body: "Your plant, your streak and every check-in are saved in this browser. There's no account, and we don't keep a copy. If you clear your browser data, they're gone. Safari can also clear them if you use it for 7 days without opening Nurture.",
+    body: "Your plant, your streak and every check-in are saved in this browser. There's no account, and we don't keep a copy. If you clear your browser data, they're gone unless you saved a backup. Safari can also clear them if you use it for 7 days without opening Nurture. A backup only goes where you put it.",
   },
   {
     title: "What gets sent for a reply",
@@ -32,15 +33,24 @@ const SECTIONS: { title: string; body: string }[] = [
   },
 ]
 
-/** Plain-English privacy sheet. Wrap the button that should open it. */
-export function PrivacySheet({ children }: { children: ReactNode }) {
+/** Plain-English privacy sheet, with backup and restore on top when `backup` is given. Wrap the button that should open it. */
+export function PrivacySheet({ children, backup }: { children: ReactNode; backup?: BackupProps }) {
   const [open, setOpen] = useState(false)
   return (
     <BottomSheet open={open} onOpenChange={setOpen} title="Privacy & Data" closeLabel="Got it" trigger={children}>
-      <div className="space-y-5">
+      <div className="space-y-6">
+        {backup && (
+          <BackupPanel
+            profile={backup.profile}
+            onRestore={(profile) => {
+              setOpen(false)
+              backup.onRestore(profile)
+            }}
+          />
+        )}
         {SECTIONS.map(({ title, body }) => (
           <section key={title}>
-            <h3 className="font-heading text-base font-medium text-foreground">{title}</h3>
+            <h3 className="heading text-lg text-foreground">{title}</h3>
             <p className="mt-1 text-[0.95rem] leading-relaxed text-foreground/80">{body}</p>
           </section>
         ))}

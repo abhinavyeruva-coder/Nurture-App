@@ -3,27 +3,26 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { PlantArt } from "@/components/PlantArt"
+import type { BackupProps } from "@/components/BackupPanel"
+import { InstallTip } from "@/components/InstallTip"
+import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SeedStage } from "@/components/PlantArt"
+import { PlantVisual } from "@/components/PlantVisual"
 import { PrivacySheet } from "@/components/PrivacySheet"
 import { SupportScreen } from "@/components/SupportScreen"
+import { EASE, stepMotion } from "@/lib/motion"
 import { detectCrisis } from "@/lib/safety"
 import { createProfile, type PlantType, type UserProfile } from "@/lib/profile"
 
 interface OnboardingFlowProps {
   onComplete: (profile: UserProfile) => void
+  /** someone bringing back a plant they already had */
+  onRestore: BackupProps["onRestore"]
 }
 
 // Steps 0..6 → screens 1..7. The progress dots only count screens 2–6 (steps 1–5).
 const LAST_STEP = 6
 const screenRoot =
   "flex min-h-app w-full flex-col px-5 pb-10 keyboard:pb-3 pt-[max(env(safe-area-inset-top),28px)]"
-
-const slide = {
-  enter: { opacity: 0, x: 24 },
-  center: { opacity: 1, x: 0 },
-  exit: { opacity: 0, x: -24 },
-}
-const transition = { duration: 0.28, ease: "easeOut" } as const
 
 const WHEN_OPTIONS = ["Morning", "Afternoon", "Evening", "Anytime"]
 const PLANT_OPTIONS: { id: PlantType; name: string }[] = [
@@ -34,9 +33,9 @@ const PLANT_OPTIONS: { id: PlantType; name: string }[] = [
 ]
 
 const inputBase =
-  "w-full rounded-2xl border-none bg-card px-4 text-base shadow-sm ring-1 ring-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  "w-full rounded-2xl border-none bg-card px-4 text-base shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
+export function OnboardingFlow({ onComplete, onRestore }: OnboardingFlowProps) {
   const [step, setStep] = useState(0)
   const [name, setName] = useState("")
   const [habit, setHabit] = useState("")
@@ -45,8 +44,18 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const [plant, setPlant] = useState<PlantType | "">("")
   const [support, setSupport] = useState(false)
 
-  const next = () => setStep((s) => Math.min(LAST_STEP, s + 1))
-  const back = () => setStep((s) => Math.max(0, s - 1))
+  // 1 going forward, -1 going back: which way the steps glide
+  const [direction, setDirection] = useState(1)
+  const glide = { custom: direction, variants: stepMotion, initial: "enter", animate: "center", exit: "exit" }
+
+  const next = () => {
+    setDirection(1)
+    setStep((s) => Math.min(LAST_STEP, s + 1))
+  }
+  const back = () => {
+    setDirection(-1)
+    setStep((s) => Math.max(0, s - 1))
+  }
 
   // People can tell us something serious here too, so check before moving on.
   const nextAfter = (text: string) => {
@@ -103,8 +112,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 <span
                   key={d}
                   className={
-                    "h-1.5 rounded-full transition-all " +
-                    (d === step ? "w-5 bg-primary" : d < step ? "w-1.5 bg-primary" : "w-1.5 bg-muted")
+                    "h-1.5 rounded-full transition-all duration-500 ease-out " +
+                    (d === step ? "w-5 bg-primary" : d < step ? "w-1.5 bg-primary" : "w-1.5 bg-primary/15")
                   }
                 />
               ))}
@@ -115,37 +124,35 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         </div>
       )}
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" custom={direction}>
         {/* Screen 1 — Welcome */}
         {step === 0 && (
           <motion.div
             key="welcome"
-            variants={slide}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={transition}
+            {...glide}
             className="flex flex-1 flex-col"
           >
-            <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
-              <SeedIcon className="h-24 w-24" />
-              <div className="space-y-2">
-                <h1 className="font-heading text-3xl font-medium text-foreground">Welcome to Nurture.</h1>
-                <p className="text-base text-muted-foreground">Let's plant your first seed.</p>
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
+              <div className="relative aspect-square h-[clamp(9rem,30dvh,16rem)]">
+                <div className="halo breathe absolute -inset-[24%]" aria-hidden />
+                <PlantVisual type="flower" growth={{ stage: "sprout", reflections: 3, dormant: false }} className="relative h-full w-full" />
               </div>
+              <h1 className="heading mt-8 text-[2.25rem] leading-[1.1] text-foreground">Welcome to Nurture.</h1>
+              <p className="mt-3 text-base text-muted-foreground">Let's plant your first seed.</p>
             </div>
+            <InstallTip />
             <Button size="cta" onClick={next}>
               Get started
             </Button>
-            <PrivacyLink>How your data is handled</PrivacyLink>
+            <PrivacyLink backup={{ profile: null, onRestore }}>Your data and backups</PrivacyLink>
           </motion.div>
         )}
 
         {/* Screen 2 — Name */}
         {step === 1 && (
-          <motion.div key="name" variants={slide} initial="enter" animate="center" exit="exit" transition={transition} className="flex flex-1 flex-col">
+          <motion.div key="name" {...glide} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col justify-center gap-6">
-              <h2 className="text-center font-heading text-2xl font-medium text-foreground">What should we call you?</h2>
+              <h2 className="text-center heading text-[1.75rem] leading-tight text-foreground">What should we call you?</h2>
               <input
                 autoFocus
                 value={name}
@@ -164,10 +171,10 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
         {/* Screen 3 — Habit */}
         {step === 2 && (
-          <motion.div key="habit" variants={slide} initial="enter" animate="center" exit="exit" transition={transition} className="flex flex-1 flex-col">
+          <motion.div key="habit" {...glide} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col justify-center gap-5">
               <div className="space-y-2 text-center">
-                <h2 className="font-heading text-2xl font-medium text-foreground">What's the one habit you want to grow?</h2>
+                <h2 className="heading text-[1.75rem] leading-tight text-foreground">What's the one habit you want to grow?</h2>
                 <p className="text-sm text-muted-foreground">One thing at a time. Make it specific.</p>
               </div>
               <Textarea
@@ -186,10 +193,10 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
         {/* Screen 4 — Why it matters */}
         {step === 3 && (
-          <motion.div key="why" variants={slide} initial="enter" animate="center" exit="exit" transition={transition} className="flex flex-1 flex-col">
+          <motion.div key="why" {...glide} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col justify-center gap-5">
               <div className="space-y-2 text-center">
-                <h2 className="font-heading text-2xl font-medium text-foreground">Why does this matter to you right now?</h2>
+                <h2 className="heading text-[1.75rem] leading-tight text-foreground">Why does this matter to you right now?</h2>
                 <p className="text-sm text-muted-foreground">Be honest. It helps your AI friend know what you're growing toward.</p>
               </div>
               <Textarea
@@ -209,9 +216,9 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
         {/* Screen 5 — When */}
         {step === 4 && (
-          <motion.div key="when" variants={slide} initial="enter" animate="center" exit="exit" transition={transition} className="flex flex-1 flex-col">
+          <motion.div key="when" {...glide} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col justify-center gap-6">
-              <h2 className="text-center font-heading text-2xl font-medium text-foreground">When will you do it?</h2>
+              <h2 className="text-center heading text-[1.75rem] leading-tight text-foreground">When will you do it?</h2>
               <div className="grid grid-cols-2 gap-3">
                 {WHEN_OPTIONS.map((opt) => {
                   const selected = when === opt
@@ -222,10 +229,10 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       onClick={() => setWhen(opt)}
                       aria-pressed={selected}
                       className={
-                        "press rounded-2xl py-5 text-base font-medium " +
+                        "press rounded-2xl py-6 text-base font-medium " +
                         (selected
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary/60 text-secondary-foreground hover:bg-secondary")
+                          ? "bg-primary text-primary-foreground shadow-lift"
+                          : "bg-card text-foreground shadow-raised")
                       }
                     >
                       {opt}
@@ -242,10 +249,10 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
         {/* Screen 6 — Plant */}
         {step === 5 && (
-          <motion.div key="plant" variants={slide} initial="enter" animate="center" exit="exit" transition={transition} className="flex flex-1 flex-col">
+          <motion.div key="plant" {...glide} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col justify-center gap-6">
               <div className="space-y-2 text-center">
-                <h2 className="font-heading text-2xl font-medium text-foreground">Choose your plant.</h2>
+                <h2 className="heading text-[1.75rem] leading-tight text-foreground">Choose your plant.</h2>
                 <p className="text-sm text-muted-foreground">It'll grow with you.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -258,13 +265,13 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       onClick={() => setPlant(opt.id)}
                       aria-pressed={selected}
                       className={
-                        "flex flex-col items-center gap-2 rounded-2xl bg-card p-4 shadow-sm press " +
+                        "press flex flex-col items-center gap-2 rounded-3xl bg-card p-4 shadow-raised " +
                         (selected
-                          ? "scale-[1.03] ring-2 ring-primary"
-                          : "ring-1 ring-foreground/[0.06] hover:ring-foreground/15")
+                          ? "ring-2 ring-primary"
+                          : "")
                       }
                     >
-                      <PlantArt type={opt.id} className="h-20 w-20" />
+                      <PlantArt type={opt.id} className="size-24" />
                       <span className="text-sm font-medium text-foreground">{opt.name}</span>
                     </button>
                   )
@@ -296,9 +303,9 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 }
 
 /** Quiet text link that opens the Privacy & Data sheet. */
-function PrivacyLink({ children }: { children: string }) {
+function PrivacyLink({ children, backup }: { children: string; backup?: BackupProps }) {
   return (
-    <PrivacySheet>
+    <PrivacySheet backup={backup}>
       <button
         type="button"
         className="mx-auto mt-2 flex min-h-11 items-center px-4 text-sm font-medium press text-muted-foreground underline decoration-foreground/25 underline-offset-4 hover:text-foreground"
@@ -306,17 +313,6 @@ function PrivacyLink({ children }: { children: string }) {
         {children}
       </button>
     </PrivacySheet>
-  )
-}
-
-/** Welcome-screen seed icon. */
-function SeedIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 96 96" className={className} role="img" aria-label="A seed">
-      <ellipse cx="48" cy="56" rx="34" ry="10" fill="oklch(0.88 0.02 95)" />
-      <path d="M48 30 C36 34, 32 50, 40 62 C44 54, 52 48, 58 44 C56 36, 52 31, 48 30 Z" fill="var(--sprout)" />
-      <path d="M48 30 C52 31, 56 36, 58 44 C52 48, 44 54, 40 62 C46 56, 50 44, 48 30 Z" fill="oklch(0.45 0.12 150)" />
-    </svg>
   )
 }
 
@@ -340,58 +336,31 @@ function PlantingMoment({ name, habit, onStart }: { name: string; habit: string;
   const appear = {
     initial: false as const,
     animate: revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 },
-    transition: { duration: 0.6, ease: "easeOut" as const },
+    transition: { duration: 0.8, ease: EASE },
     "aria-hidden": !revealed,
   }
 
   return (
     <div className="flex flex-1 flex-col text-center">
       <div className="flex flex-1 flex-col items-center justify-center gap-7">
-        <svg viewBox="0 0 160 160" className="h-48 w-48" role="img" aria-label="Planting a seed">
-          {/* soil surface */}
-          <ellipse cx="80" cy="130" rx="52" ry="13" fill="oklch(0.40 0.05 58)" />
-          <ellipse cx="80" cy="126" rx="52" ry="9" fill="oklch(0.46 0.055 62)" />
-
-          {/* seed drops in and settles with a spring */}
-          <motion.g
-            initial={reduce ? { y: 0 } : { y: -96 }}
-            animate={{ y: 0 }}
-            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 80, damping: 14 }}
-          >
-            <ellipse cx="80" cy="118" rx="5.5" ry="8" fill="oklch(0.53 0.07 72)" transform="rotate(-10 80 118)" />
-            <ellipse cx="76.5" cy="113" rx="1.6" ry="2.6" fill="oklch(0.72 0.05 82)" opacity="0.5" transform="rotate(-10 80 118)" />
-          </motion.g>
-
-          {/* soil buries the lower ~75% of the seed (soft easeOut) */}
-          <motion.path
-            d="M56 127 Q80 114 104 127 Q80 131 56 127 Z"
-            fill="oklch(0.38 0.05 58)"
-            style={{ transformOrigin: "80px 127px" }}
-            initial={reduce ? { scaleY: 1, opacity: 1 } : { scaleY: 0, opacity: 0 }}
-            animate={{ scaleY: 1, opacity: 1 }}
-            transition={reduce ? { duration: 0 } : { delay: 0.75, duration: 0.5, ease: "easeOut" }}
-          />
-
-          {/* soft contact shadow where the seed meets the soil */}
-          <motion.ellipse
-            cx="80"
-            cy="113.5"
-            rx="6"
-            ry="1.6"
-            fill="#241c14"
-            initial={reduce ? { opacity: 0.22 } : { opacity: 0 }}
-            animate={{ opacity: 0.22 }}
-            transition={reduce ? { duration: 0 } : { delay: 1, duration: 0.4 }}
-          />
-        </svg>
+        {/* the same pot that's waiting on Home, so it feels like one plant */}
+        <div className="relative aspect-square h-[clamp(10rem,33dvh,19rem)]">
+          <div className="halo breathe absolute -inset-[16%]" aria-hidden />
+          <svg viewBox="0 0 64 66" className="relative h-full w-full overflow-visible" role="img" aria-label="Planting a seed">
+            <PlantDefs reflections={0} />
+            <GroundShadow />
+            <PremiumPot reflections={0} />
+            <SeedStage animate={!reduce} drop />
+          </svg>
+        </div>
 
         {/* takes up its space from the start, so the seed doesn't jump when it appears */}
-        <motion.h1
-          {...appear}
-          className="max-w-xs font-heading text-2xl font-medium leading-snug text-foreground"
-        >
-          Your journey to {habit} starts now, {name}.
-        </motion.h1>
+        <motion.div {...appear} className="flex flex-col items-center">
+          <h1 className="heading max-w-xs text-[2rem] leading-[1.15] text-foreground">It’s planted, {name}.</h1>
+          {/* the habit stands on its own, so it reads right however they worded it */}
+          <p className="eyebrow mt-6">Your one habit</p>
+          <p className="heading mt-1.5 max-w-xs text-xl italic text-foreground/85">{habit}</p>
+        </motion.div>
       </div>
       <motion.div {...appear}>
         <Button size="cta" onClick={onStart} disabled={!revealed}>

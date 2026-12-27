@@ -7,6 +7,7 @@ import { GrowthLogScreen } from "@/components/GrowthLogScreen"
 import { OnboardingFlow } from "@/components/OnboardingFlow"
 import type { CheckInRecord } from "@/lib/checkins"
 import { growthOn } from "@/lib/growth"
+import { screenMotion } from "@/lib/motion"
 import { loadProfile, saveProfile, type UserProfile } from "@/lib/profile"
 import { buildReflectRequest, fetchReflection, journeyDayOn, pickFallback, type ReflectResult } from "@/lib/reflect"
 import { useKeyboard } from "@/lib/useKeyboard"
@@ -49,6 +50,13 @@ function App() {
     setScreen("home")
   }
 
+  // A backup replaces everything on this device; the sheet asks first.
+  const restore = (p: UserProfile) => {
+    updateProfile(p)
+    setIntro(false)
+    setScreen("home")
+  }
+
   // Ask the AI friend for a reply to today's reflection. Never rejects —
   // fetchReflection falls back to warm generic copy.
   const handleReflect = (answers: CheckInAnswers): Promise<ReflectResult> => {
@@ -83,12 +91,12 @@ function App() {
       <AnimatePresence mode="wait">
         {!profile && (
           <motion.div key="onboarding" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            <OnboardingFlow onComplete={completeOnboarding} />
+            <OnboardingFlow onComplete={completeOnboarding} onRestore={restore} />
           </motion.div>
         )}
 
         {profile && screen === "home" && (
-          <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+          <motion.div key="home" {...screenMotion}>
             <HomeScreen
               userName={profile.name}
               goalName={profile.habit}
@@ -101,6 +109,7 @@ function App() {
                 setScreen("checkin")
               }}
               onViewLog={() => setScreen("log")}
+              backup={{ profile, onRestore: restore }}
               intro={intro}
               onIntroComplete={() => setIntro(false)}
             />
@@ -108,13 +117,13 @@ function App() {
         )}
 
         {profile && screen === "log" && (
-          <motion.div key="log" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+          <motion.div key="log" {...screenMotion}>
             <GrowthLogScreen goalName={profile.habit} entries={profile.checkIns} today={today} onBack={() => setScreen("home")} />
           </motion.div>
         )}
 
         {profile && screen === "checkin" && (
-          <motion.div key="checkin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+          <motion.div key="checkin" {...screenMotion}>
             <CheckInScreen
               goalName={profile.habit}
               plantType={profile.plant}

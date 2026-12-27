@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/fraunces";
+/* the optical-size cut: large headings are drawn finer than small ones */
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/fraunces/opsz-italic.css";
 @import "@fontsource-variable/manrope";
 
 @custom-variant dark (&:is(.dark *));
@@ -13,6 +15,66 @@
 /* full screen, or what's left above the keyboard */
 @utility min-h-app {
   min-height: var(--app-height, 100dvh);
+}
+
+/* Fraunces headings: light, tight and balanced */
+@utility heading {
+  font-family: var(--font-heading);
+  font-weight: 420;
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* small uppercase label above or below something more important */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+/* the page itself: paper grain over two soft washes of light. All static images, so it costs nothing to scroll. */
+@utility canvas {
+  background-image:
+    url("./assets/grain.png"),
+    radial-gradient(22rem 20rem at 0 0, oklch(0.62 0.13 142 / 0.1), transparent),
+    radial-gradient(24rem 26rem at 100% 24rem, oklch(0.72 0.13 70 / 0.1), transparent);
+  background-size: 100px 100px, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+
+/* warm light behind the plant */
+@utility halo {
+  background: radial-gradient(closest-side, oklch(0.9 0.085 84 / 0.75), oklch(0.91 0.07 86 / 0.32) 52%, transparent);
+}
+
+/* a slow breath in and out; with reduced motion only the light changes */
+@utility breathe {
+  animation: breathe 5.5s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: glow 5.5s ease-in-out infinite;
+  }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.65; }
+  45%, 55% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes glow {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* specks of warm light and dew */
+@utility mote-light {
+  background: oklch(0.86 0.12 82);
+  box-shadow: 0 0 8px 2px oklch(0.86 0.12 82 / 0.55);
+}
+@utility mote-dew {
+  background: oklch(0.8 0.09 145);
+  box-shadow: 0 0 8px 2px oklch(0.8 0.09 145 / 0.5);
 }
 
 /* tap feedback for anything pressable. Uses `scale`, so it never fights Motion's `transform`. */
@@ -58,6 +120,13 @@
     --color-foreground: var(--foreground);
     --color-background: var(--background);
     --color-sprout: var(--sprout);
+    --color-well: var(--well);
+    --color-hairline: var(--hairline);
+    /* Warm-tinted, layered shadows. They replace borders: each one carries its own hairline. */
+    --shadow-raised: inset 0 1px 0 oklch(1 0 0 / 0.75), 0 0 0 1px var(--hairline), 0 1px 2px oklch(0.4 0.06 70 / 0.05), 0 10px 28px -12px oklch(0.4 0.06 70 / 0.16);
+    --shadow-well: inset 0 1px 2px oklch(0.4 0.06 70 / 0.07), 0 0 0 1px var(--hairline);
+    --shadow-lift: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0.25 0.05 150 / 0.2), 0 12px 24px -12px oklch(0.25 0.06 150 / 0.5);
+    --shadow-sheet: 0 0 0 1px var(--hairline), 0 -16px 48px -16px oklch(0.35 0.05 80 / 0.28);
     --color-clay: var(--clay);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
@@ -73,7 +142,10 @@
     --background: oklch(0.97 0.014 88);
     --foreground: oklch(0.22 0.035 145);
 
-    --card: oklch(0.995 0.008 80);
+    /* Three surfaces: well (pressed in) < background (the page) < card (raised) */
+    --well: oklch(0.948 0.018 86);
+    --card: oklch(0.987 0.01 86);
+    --hairline: oklch(0.34 0.05 110 / 0.08);
     --card-foreground: oklch(0.22 0.035 145);
 
     --popover: oklch(0.995 0.008 80);
@@ -197,5 +269,6 @@
     }
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
+    letter-spacing: -0.02em;
     }
 }

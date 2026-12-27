@@ -83,12 +83,12 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                 animate={reduce ? { opacity: 1 } : { y: 0 }}
                 exit={reduce ? { opacity: 0 } : { y: "100%" }}
                 transition={reduce ? { duration: 0.2 } : { type: "spring", stiffness: 320, damping: 34 }}
-                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-[420px] flex-col rounded-t-[2rem] bg-card shadow-[0_-12px_40px_-12px_oklch(0.3_0.05_150/0.3)] outline-none"
+                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-[420px] flex-col rounded-t-[2rem] bg-card shadow-sheet outline-none"
               >
                 <div className="touch-none px-6 pb-4 pt-3">
-                  <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-foreground/15" aria-hidden />
+                  <div className="mx-auto mb-5 h-1 w-9 rounded-full bg-foreground/15" aria-hidden />
                   <div className="flex items-center justify-between gap-3">
-                    <Dialog.Title className="font-heading text-xl font-medium text-foreground">{title}</Dialog.Title>
+                    <Dialog.Title className="heading text-2xl text-foreground">{title}</Dialog.Title>
                     {badge}
                   </div>
                 </div>
@@ -106,7 +106,7 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                 </div>
                 <div
                   className={
-                    "touch-none px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-4 " + (scrolls ? "border-t border-border" : "")
+                    "touch-none px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-4 " + (scrolls ? "border-t border-hairline" : "")
                   }
                 >
                   <Dialog.Close asChild>

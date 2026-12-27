@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from "react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, Check, X } from "lucide-react"
-import { AiLabel } from "@/components/AiLabel"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { PlantVisual } from "@/components/PlantVisual"
+import { ReflectionRitual } from "@/components/ReflectionRitual"
 import { SupportScreen } from "@/components/SupportScreen"
 import { detectCrisis } from "@/lib/safety"
 import type { Growth } from "@/lib/growth"
+import { stepMotion } from "@/lib/motion"
+import { pickPhrases } from "@/lib/phrases"
 import type { PlantType } from "@/lib/profile"
 import { isEnough, type ReflectResult } from "@/lib/reflect"
 
@@ -31,33 +32,14 @@ interface CheckInScreenProps {
   onExit: () => void
 }
 
-// 0-2: questions · 3: waiting on the AI · 4: AI response card · 5: confirmation
+// 0-2: questions · 3: waiting on the AI · 4: reading the reply · 5: confirmation
 // 6: support screen — replaces everything after it, so no plant copy follows
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
 const TOTAL_QUESTIONS = 3
 
-/**
- * The "AI is thinking" animations. Weighted so the word-based ones (which use
- * the user's own reflection) carry most days; the droplet stays as a rare treat.
- */
-type LoaderVariant = "absorb" | "swirl" | "water"
-
-function pickLoader(): LoaderVariant {
-  const r = Math.random()
-  if (r < 0.45) return "absorb"
-  if (r < 0.9) return "swirl"
-  return "water"
-}
-
-/** Warm sun-glow behind the plant while it takes the words in. */
-const GLOW_BG = "radial-gradient(closest-side, oklch(0.88 0.08 85 / 0.55), transparent 72%)"
-
-const variants = {
-  enter: { opacity: 0, x: 24 },
-  center: { opacity: 1, x: 0 },
-  exit: { opacity: 0, x: -24 },
-}
+/** Long enough that a fast reply still feels considered. */
+const MIN_ABSORB_MS = 900
 
 interface BranchCopy {
   q2Title: string
@@ -89,15 +71,15 @@ const NO_COPY: BranchCopy = {
 export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit, plantType, growth }: CheckInScreenProps) {
   // The plant before this check-in, to tell what the check-in changed.
   const [before] = useState(growth)
-  const plant = <PlantVisual type={plantType} growth={before} reducedMotion className="h-full w-full" />
   const [step, setStep] = useState<Step>(0)
   const [didHabit, setDidHabit] = useState<boolean | null>(null)
   const [howItWent, setHowItWent] = useState("")
   const [reason, setReason] = useState("")
   const [reply, setReply] = useState<ReflectResult | null>(null)
-  // which thinking animation plays — picked once, when loading begins
-  const [loader, setLoader] = useState<LoaderVariant>("absorb")
-  const reduce = useReducedMotion() ?? false
+  // 1 going forward, -1 going back: which way the questions glide
+  const [direction, setDirection] = useState(1)
+  const revealTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => clearTimeout(revealTimer.current), [])
 
   // Branch question + confirmation copy on the first answer. Defaults to YES
   // copy while didHabit is null (step 0), but is never read there.
@@ -105,15 +87,15 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
 
   const wokeUp = before.dormant && !growth.dormant
 
-  // The meatier of the two answers — this is what the thinking animations feed
-  // to the plant, so the wait feels like it's about THEIR words.
-  const substantial = (howItWent.trim().length >= reason.trim().length ? howItWent : reason).trim()
+  // What the plant takes in while we wait: pieces of what they just wrote.
+  const phrases = useMemo(() => pickPhrases([howItWent, reason]), [howItWent, reason])
 
   const goBack = () => {
     if (step === 0) {
       onExit()
       return
     }
+    setDirection(-1)
     setStep((s) => (s - 1) as Step)
   }
 
@@ -124,7 +106,14 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
     setStep(6)
   }
 
+  const answerHabit = (yes: boolean) => {
+    setDidHabit(yes)
+    setDirection(1)
+    setStep(1)
+  }
+
   const continueToReason = () => {
+    setDirection(1)
     if (detectCrisis(howItWent)) showSupport()
     else setStep(2)
   }
@@ -135,7 +124,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
       return
     }
     const answers: CheckInAnswers = { didHabit: didHabit ?? false, howItWent, reason }
-    setLoader(pickLoader())
+    const shownAt = performance.now()
     setStep(3)
     // onReflect never rejects. It reads the profile as it was before today.
     const pending = onReflect(answers)
@@ -143,7 +132,9 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
     pending.then((result) => {
       setReply(result)
       if (result.source === "ai" && !result.needsSupport) onReply(result.text)
-      setStep(result.needsSupport ? 6 : 4)
+      // Support never waits for an animation.
+      if (result.needsSupport) setStep(6)
+      else revealTimer.current = window.setTimeout(() => setStep(4), Math.max(0, MIN_ABSORB_MS - (performance.now() - shownAt)))
     })
   }
 
@@ -165,57 +156,51 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
                 <div
                   key={i}
                   className={
-                    "h-1.5 flex-1 rounded-full transition-colors " +
-                    (i <= step ? "bg-primary" : "bg-muted")
+                    "h-1 flex-1 rounded-full transition-colors duration-500 " +
+                    (i <= step ? "bg-primary" : "bg-primary/12")
                   }
                 />
               ))}
             </div>
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">
+            <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
               {step + 1}/{TOTAL_QUESTIONS}
             </span>
           </div>
-          <p className="mt-5 text-center text-sm font-medium tracking-wide text-muted-foreground keyboard:hidden">
+          <p className="eyebrow mt-5 truncate text-center keyboard:hidden">
             {goalName}
           </p>
         </>
       )}
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" custom={direction} initial={false}>
         {step === 0 && (
           <motion.div
             key="q1"
-            variants={variants}
+            custom={direction}
+            variants={stepMotion}
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: 0.25, ease: "easeOut" }}
             className="flex flex-1 flex-col"
           >
             <div className="flex flex-1 items-center justify-center">
-              <h2 className="max-w-xs text-center font-heading text-3xl font-medium leading-tight text-foreground">
+              <h2 className="heading max-w-xs text-center text-[2.125rem] leading-[1.15] text-foreground">
                 Did you do your habit today?
               </h2>
             </div>
             <div className="flex w-full gap-3">
               <button
                 type="button"
-                onClick={() => {
-                  setDidHabit(true)
-                  setStep(1)
-                }}
-                className="flex flex-1 flex-col items-center gap-2 rounded-2xl bg-primary press px-4 py-8 text-primary-foreground"
+                onClick={() => answerHabit(true)}
+                className="press flex flex-1 flex-col items-center gap-2.5 rounded-3xl bg-primary px-4 py-8 text-primary-foreground shadow-lift"
               >
                 <Check className="h-6 w-6" />
                 <span className="text-base font-medium">Yes</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setDidHabit(false)
-                  setStep(1)
-                }}
-                className="flex flex-1 flex-col items-center gap-2 rounded-2xl bg-secondary press px-4 py-8 text-secondary-foreground"
+                onClick={() => answerHabit(false)}
+                className="press flex flex-1 flex-col items-center gap-2.5 rounded-3xl bg-card px-4 py-8 text-foreground shadow-raised"
               >
                 <X className="h-6 w-6" />
                 <span className="text-base font-medium">No</span>
@@ -233,6 +218,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             onChange={setHowItWent}
             nextLabel="Continue"
             onNext={continueToReason}
+            direction={direction}
           />
         )}
 
@@ -245,69 +231,8 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             onChange={setReason}
             nextLabel="Finish check-in"
             onNext={finish}
+            direction={direction}
           />
-        )}
-
-        {/* waiting on the AI — the plant takes in the user's own words */}
-        {step === 3 && (
-          <motion.div
-            key="reflect-wait"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="flex flex-1 flex-col items-center justify-center py-10"
-          >
-            {reduce ? (
-              <StaticThinking text={substantial} plant={plant} />
-            ) : loader === "absorb" ? (
-              <AbsorbLoader text={substantial} plant={plant} />
-            ) : loader === "swirl" ? (
-              <SwirlLoader text={substantial} plant={plant} />
-            ) : (
-              <WaterDropLoader />
-            )}
-          </motion.div>
-        )}
-
-        {/* the AI friend's reply — slides up like a moment being handed over */}
-        {step === 4 && (
-          <motion.div
-            key="reflect-card"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="flex flex-1 flex-col justify-end pb-6"
-          >
-            <motion.div
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 96 }}
-              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              transition={
-                reduce
-                  ? { duration: 0.4 }
-                  : { type: "spring", stiffness: 80, damping: 14 }
-              }
-              className="rounded-3xl bg-card px-6 pb-6 pt-7 shadow-sm ring-1 ring-foreground/[0.06]"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground">
-                  From your plant's corner
-                </p>
-                {reply?.source === "ai" && <AiLabel />}
-              </div>
-              <p className="mt-3 select-text font-heading text-lg font-medium leading-relaxed text-foreground">
-                {reply?.text}
-              </p>
-              <Button
-                size="cta"
-                onClick={() => setStep(5)}
-                className="mt-7"
-              >
-                Continue
-              </Button>
-            </motion.div>
-          </motion.div>
         )}
 
         {/* someone may be in crisis — no plant, no streak, just help */}
@@ -315,40 +240,28 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
           <SupportScreen key="support" message={reply?.text} sentToAi={reply !== null} doneLabel="Back to Home" onDone={onExit} />
         )}
 
-        {step === 5 && (
-          <motion.div
-            key="confirmation"
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-            className="flex flex-1 flex-col text-center"
-          >
-            <div className="flex flex-1 flex-col items-center justify-center gap-4">
-              <div className="h-56 w-56">
-                <PlantVisual
-                  type={plantType}
-                  growth={growth}
-                  animateIn={growth.stage !== before.stage || wokeUp}
-                  growRoots
-                  reducedMotion={reduce}
-                  className="h-full w-full"
-                />
-              </div>
-              <h2 className="max-w-xs font-heading text-2xl font-medium text-foreground">
-                {wokeUp ? "Your plant is awake again." : copy.confirmTitle}
-              </h2>
-              <p className="max-w-xs text-base text-muted-foreground">
-                {wokeUp
-                  ? "Two days in a row did it. See you tomorrow."
-                  : didHabit && growth.dormant
-                    ? "It's starting to stir. One more day in a row wakes it up."
-                    : copy.confirmSub}
-              </p>
-            </div>
-            <Button size="cta" onClick={onExit}>
-              Back to Home
-            </Button>
-          </motion.div>
+        {/* waiting, reading the reply and the confirmation are one continuous scene */}
+        {(step === 3 || step === 4 || step === 5) && (
+          <ReflectionRitual
+            key="ritual"
+            phase={step === 3 ? "absorb" : step === 4 ? "reply" : "done"}
+            plantType={plantType}
+            before={before}
+            growth={growth}
+            wokeUp={wokeUp}
+            phrases={phrases}
+            reply={reply}
+            title={wokeUp ? "Your plant is awake again." : copy.confirmTitle}
+            subtitle={
+              wokeUp
+                ? "Two days in a row did it. See you tomorrow."
+                : didHabit && growth.dormant
+                  ? "It's starting to stir. One more day in a row wakes it up."
+                  : copy.confirmSub
+            }
+            onContinue={() => setStep(5)}
+            onExit={onExit}
+          />
         )}
       </AnimatePresence>
     </div>
@@ -362,10 +275,11 @@ interface QuestionProps {
   onChange: (value: string) => void
   nextLabel: string
   onNext: () => void
+  direction: number
 }
 
 /** One written question. Asks for a short sentence, and says so kindly. */
-function Question({ title, placeholder, value, onChange, nextLabel, onNext }: QuestionProps) {
+function Question({ title, placeholder, value, onChange, nextLabel, onNext, direction }: QuestionProps) {
   const enough = isEnough(value)
   const hint = enough
     ? "That's plenty. Keep going if you want."
@@ -375,15 +289,15 @@ function Question({ title, placeholder, value, onChange, nextLabel, onNext }: Qu
 
   return (
     <motion.div
-      variants={variants}
+      custom={direction}
+      variants={stepMotion}
       initial="enter"
       animate="center"
       exit="exit"
-      transition={{ duration: 0.25, ease: "easeOut" }}
       className="flex flex-1 flex-col"
     >
       <div className="flex flex-1 flex-col justify-center gap-6 py-6 keyboard:gap-3 keyboard:py-3">
-        <h2 id="question-title" className="text-center font-heading text-2xl font-medium text-foreground">
+        <h2 id="question-title" className="heading text-center text-[1.75rem] leading-tight text-foreground">
           {title}
         </h2>
         <div className="space-y-3">
@@ -394,7 +308,7 @@ function Question({ title, placeholder, value, onChange, nextLabel, onNext }: Qu
             value={value}
             onChange={(e) => onChange(e.target.value.slice(0, 160))}
             placeholder={placeholder}
-            className="min-h-28 resize-none rounded-2xl border-none bg-card px-4 py-3 text-base shadow-sm ring-1 ring-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-32 resize-none rounded-2xl border-none bg-card px-5 py-4 text-base leading-relaxed shadow-raised focus-visible:ring-2 focus-visible:ring-ring"
           />
           <p id="question-hint" aria-live="polite" className="text-center text-sm text-muted-foreground">
             {hint}
@@ -405,185 +319,5 @@ function Question({ title, placeholder, value, onChange, nextLabel, onNext }: Qu
         {nextLabel}
       </Button>
     </motion.div>
-  )
-}
-
-/**
- * "Absorbed" — the user's own words hover above their plant, then get drawn
- * down into the soil while the sun glow pulses: the plant drinking in what
- * they said. Loops until the reply arrives.
- */
-function AbsorbLoader({ text, plant }: { text: string; plant: ReactNode }) {
-  const CYCLE = 4.2
-  return (
-    <div
-      className="relative flex h-96 w-full max-w-xs flex-col items-center justify-end"
-      role="status"
-      aria-label="Taking in what you wrote"
-    >
-      {/* warm glow behind the plant — swells as the words land in the soil */}
-      <motion.div
-        className="pointer-events-none absolute bottom-0 h-48 w-48 rounded-full"
-        style={{ background: GLOW_BG }}
-        initial={false}
-        animate={{ opacity: [0.3, 0.3, 0.7, 0.3], scale: [1, 1, 1.12, 1] }}
-        transition={{ duration: CYCLE, times: [0, 0.45, 0.72, 1], repeat: Infinity, ease: "easeInOut" }}
-      />
-      <div className="h-40 w-40">
-        {plant}
-      </div>
-      {/* their words: appear, settle, then sink into the soil */}
-      <motion.p
-        className="absolute inset-x-0 top-6 mx-auto max-w-[16rem] text-center font-heading text-base italic leading-relaxed text-foreground/80"
-        initial={false}
-        animate={{ opacity: [0, 1, 1, 0], y: [0, 0, 0, 150], scale: [1, 1, 1, 0.82] }}
-        transition={{ duration: CYCLE, times: [0, 0.14, 0.42, 0.72], repeat: Infinity, ease: "easeInOut" }}
-      >
-        “{text}”
-      </motion.p>
-    </div>
-  )
-}
-
-/**
- * "Swirl" — fragments of the user's reflection drift around the plant, then
- * get pulled into the pot one by one. Loops until the reply arrives.
- */
-function SwirlLoader({ text, plant }: { text: string; plant: ReactNode }) {
-  const CYCLE = 4.4
-  const words = text.split(/\s+/).filter(Boolean).slice(0, 10)
-  // container is 288×384 px; the plant sits bottom-center, pot mouth ≈ y 335
-  return (
-    <div className="relative h-96 w-72" role="status" aria-label="Taking in what you wrote">
-      <motion.div
-        className="pointer-events-none absolute bottom-0 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full"
-        style={{ background: GLOW_BG }}
-        initial={false}
-        animate={{ opacity: [0.3, 0.55, 0.3] }}
-        transition={{ duration: CYCLE / 2, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <div className="absolute bottom-0 left-1/2 h-40 w-40 -translate-x-1/2">
-        {plant}
-      </div>
-      {words.map((w, i) => {
-        // scatter via the golden angle — organic spread, not a grid
-        const angle = i * 2.399963
-        const rx = 78 + (i % 3) * 22
-        const ry = 92 + ((i * 5) % 4) * 14
-        const x = Math.cos(angle) * rx // px offset from container center
-        const y = Math.sin(angle) * ry * 0.55 - 10
-        // word floats at (center + x, 150 + y); gets pulled to the pot mouth
-        const dx = -x
-        const dy = 185 - y
-        return (
-          <motion.span
-            key={i}
-            className="absolute left-1/2 top-[150px] whitespace-nowrap text-sm font-medium text-foreground/70"
-            style={{ marginLeft: x, marginTop: y, translate: "-50% -50%" }}
-            initial={false}
-            animate={{
-              x: [0, 0, 6, dx],
-              y: [0, 0, -6, dy],
-              opacity: [0, 0.85, 0.85, 0],
-              scale: [0.9, 1, 1, 0.5],
-            }}
-            transition={{
-              duration: CYCLE,
-              times: [0, 0.12, 0.45, 0.78],
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: i * 0.16,
-            }}
-          >
-            {w}
-          </motion.span>
-        )
-      })}
-    </div>
-  )
-}
-
-/**
- * Reduced-motion fallback for every variant: the user's words softly displayed
- * above their plant with a gentle static glow. No motion at all.
- */
-function StaticThinking({ text, plant }: { text: string; plant: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-8" role="status" aria-label="Taking in what you wrote">
-      <p className="max-w-[16rem] text-center font-heading text-base italic leading-relaxed text-foreground/80">
-        “{text}”
-      </p>
-      <div className="relative">
-        <div className="pointer-events-none absolute -inset-6 rounded-full" style={{ background: GLOW_BG, opacity: 0.45 }} />
-        <div className="relative h-36 w-36">
-          {plant}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/**
- * "Water" — the original calm loop, kept as a rare treat: a droplet forms,
- * falls onto the soil, and a soft ripple spreads. Droplet uses the app's
- * sprout green — same visual language as the Reflections stat.
- */
-function WaterDropLoader() {
-  const CYCLE = 2.4
-
-  return (
-    <svg viewBox="0 0 96 96" className="h-32 w-32" role="img" aria-label="Watering your plant">
-      <defs>
-        <linearGradient id="wd-drop" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="oklch(0.78 0.1 150)" />
-          <stop offset="100%" stopColor="oklch(0.6 0.12 155)" />
-        </linearGradient>
-        <radialGradient id="wd-soil" cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="oklch(0.4 0.05 58)" />
-          <stop offset="100%" stopColor="oklch(0.3 0.04 52)" />
-        </radialGradient>
-      </defs>
-
-      {/* soil bed */}
-      <ellipse cx="48" cy="74" rx="26" ry="7" fill="url(#wd-soil)" />
-
-      {/* droplet: forms up top, falls to the soil, fades on impact */}
-      <motion.path
-        d="M48 14 C43.5 20.5 41.8 24.5 41.8 28 A6.2 6.2 0 0 0 54.2 28 C54.2 24.5 52.5 20.5 48 14 Z"
-        fill="url(#wd-drop)"
-        style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
-        initial={false}
-        animate={{
-          scale: [0, 1, 1, 1, 0.6],
-          y: [0, 0, 0, 44, 46],
-          opacity: [0, 1, 1, 1, 0],
-        }}
-        transition={{
-          duration: CYCLE,
-          times: [0, 0.18, 0.3, 0.55, 0.62],
-          ease: ["easeOut", "linear", "linear", "easeIn", "easeOut"],
-          repeat: Infinity,
-        }}
-      />
-      {/* ripple on the soil where the drop lands */}
-      <motion.ellipse
-        cx="48"
-        cy="72"
-        rx="10"
-        ry="2.6"
-        fill="none"
-        stroke="oklch(0.68 0.1 152)"
-        strokeWidth="1.4"
-        style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
-        initial={false}
-        animate={{ scale: [0.3, 0.3, 1.7], opacity: [0, 0.55, 0] }}
-        transition={{
-          duration: CYCLE,
-          times: [0, 0.55, 0.95],
-          ease: "easeOut",
-          repeat: Infinity,
-        }}
-      />
-    </svg>
   )
 }

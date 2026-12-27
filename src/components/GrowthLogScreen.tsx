@@ -86,9 +86,9 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div>
-          <h1 className="font-heading text-2xl font-medium text-foreground">Your Growth</h1>
-          <p className="text-sm text-muted-foreground">{goalName}</p>
+        <div className="min-w-0">
+          <h1 className="heading text-[1.75rem] leading-tight text-foreground">Your Growth</h1>
+          <p className="eyebrow mt-0.5 truncate">{goalName}</p>
         </div>
       </header>
 
@@ -103,7 +103,7 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
           <ChevronLeft className="h-5 w-5" />
         </button>
         <div className="text-center">
-          <p className="font-heading text-lg font-medium text-foreground">
+          <p className="heading text-xl tabular-nums text-foreground">
             {MONTH_NAMES[month]} {year}
           </p>
         </div>
@@ -118,12 +118,12 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
       </div>
 
       {/* calendar */}
-      <div className="mt-4 rounded-3xl bg-card px-1.5 pb-2 pt-4 shadow-sm ring-1 ring-foreground/[0.06]">
+      <div className="mt-3 rounded-3xl bg-card px-2 pb-2.5 pt-4 shadow-raised">
         <div className="grid grid-cols-7">
           {WEEKDAYS.map((d, i) => (
             <div
               key={i}
-              className="pb-1 text-center text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground/70"
+              className="eyebrow pb-1.5 text-center"
             >
               {d}
             </div>
@@ -138,14 +138,14 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
 
             // The tile is inset so the whole 44px+ cell can be tapped.
             const tile =
-              "absolute inset-[3px] flex items-center justify-center rounded-xl text-sm" +
-              (isToday ? " ring-2 ring-primary/45" : "")
+              "absolute inset-[3px] flex items-center justify-center rounded-xl text-sm tabular-nums" +
+              (isToday ? " font-semibold ring-[1.5px] ring-primary/50" : "")
 
             if (!rec) {
               // Empty day — neutral, not tappable.
               return (
                 <div key={key} className="relative aspect-square">
-                  <span className={tile + " text-muted-foreground/70"}>{day}</span>
+                  <span className={tile + (key > today ? " text-muted-foreground/55" : isToday ? " text-foreground" : " text-muted-foreground")}>{day}</span>
                 </div>
               )
             }
@@ -178,13 +178,13 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
       </div>
 
       {/* monthly summary */}
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mx-auto mt-5 max-w-[18rem] text-balance text-center text-[0.95rem] leading-relaxed tabular-nums text-muted-foreground">
         This month you showed up{" "}
-        <span className="font-medium text-foreground">{showedUp} day{showedUp === 1 ? "" : "s"}</span>
+        <span className="font-semibold text-foreground">{showedUp}{"\u00a0"}day{showedUp === 1 ? "" : "s"}</span>
         {reflected > 0 && (
           <>
             {" "}and reflected on{" "}
-            <span className="font-medium text-foreground">{reflected} day{reflected === 1 ? "" : "s"}</span>
+            <span className="font-semibold text-foreground">{reflected}{"\u00a0"}day{reflected === 1 ? "" : "s"}</span>
           </>
         )}
         .
@@ -211,7 +211,7 @@ export function GrowthLogScreen({ goalName, entries, today, onBack }: GrowthLogS
         }
       >
         {selected && (
-          <div className="divide-y divide-border *:py-5 *:first:pt-0 *:last:pb-0">
+          <div className="divide-y divide-hairline *:py-5 *:first:pt-0 *:last:pb-0">
             <Answer question={selected.didHabit ? "How did it feel?" : "What got in the way?"} text={selected.howItWent} />
             {selected.reason && (
               <Answer
@@ -231,10 +231,10 @@ function Answer({ question, text, ai = false }: { question: string; text: string
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{question}</p>
+        <p className="eyebrow">{question}</p>
         {ai && <AiLabel />}
       </div>
-      <p className={"mt-1.5 leading-relaxed text-foreground/90 " + (ai ? "font-heading text-base" : "text-[0.95rem]")}>{text}</p>
+      <p className={"mt-1.5 leading-relaxed text-foreground/90 " + (ai ? "heading text-lg tracking-[-0.01em] text-pretty" : "text-[0.95rem]")}>{text}</p>
     </div>
   )
 }

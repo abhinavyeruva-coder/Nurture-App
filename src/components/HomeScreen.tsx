@@ -1,10 +1,9 @@
 import { useEffect } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, ShieldCheck, Sprout } from "lucide-react"
+import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, ShieldCheck, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
+import type { BackupProps } from "@/components/BackupPanel"
 import { PlantVisual } from "@/components/PlantVisual"
 import { PrivacySheet } from "@/components/PrivacySheet"
 import { REVIVE_DAYS, type Growth, type GrowthStage } from "@/lib/growth"
@@ -20,6 +19,7 @@ export interface HomeScreenProps {
   checkedInToday: boolean
   onCheckIn: () => void
   onViewLog: () => void
+  backup: BackupProps
   /** play the one-time onboarding → home reveal (plant grows, UI staggers in) */
   intro?: boolean
   /** called once the reveal finishes, so it doesn't replay */
@@ -37,12 +37,12 @@ const STAGE_META: Record<GrowthStage, { label: string; start: number; next?: { l
 
 const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`
 
-/** e.g. "Sapling — 6 days until Budding"; just "Flowering" at the final stage. */
-function stageLabel({ stage, growthDays, dormant }: Growth, journeyDay: number): string {
-  const { label, next } = STAGE_META[stage]
-  if (dormant) return `${label} — resting`
-  if (growthDays === 0) return `Seed — Day ${journeyDay} of your journey`
-  return next ? `${label} — ${days(next.at - growthDays)} until ${next.label}` : label
+/** The number under the progress bar: what's left, e.g. "6 days until Budding". */
+function stageDetail({ stage, growthDays, dormant }: Growth, journeyDay: number): string {
+  const { next } = STAGE_META[stage]
+  if (dormant) return "Resting"
+  if (growthDays === 0) return `Day ${journeyDay} of your journey`
+  return next ? `${days(next.at - growthDays)} until ${next.label}` : "Fully grown"
 }
 
 /** Progress (0–100) toward the next stage, or toward waking up while dormant. */
@@ -71,6 +71,7 @@ export function HomeScreen({
   checkedInToday,
   onCheckIn,
   onViewLog,
+  backup,
   intro = false,
   onIntroComplete,
 }: HomeScreenProps) {
@@ -106,130 +107,82 @@ export function HomeScreen({
 
   return (
     <div className="flex min-h-app w-full flex-col px-5 pt-[max(env(safe-area-inset-top),28px)]">
-        {/* header */}
-        <motion.header className="flex items-center justify-between" {...reveal(0.5)}>
-          <div>
-            <p className="text-sm text-muted-foreground">Welcome back,</p>
-            <h1 className="font-heading text-2xl font-medium text-foreground">{userName}</h1>
+        <motion.header className="flex items-center justify-between gap-4" {...reveal(0.5)}>
+          <div className="min-w-0">
+            <p className="eyebrow">Welcome back</p>
+            <h1 className="heading truncate text-[1.75rem] leading-tight text-foreground">{userName}</h1>
           </div>
-          <PrivacySheet>
+          <PrivacySheet backup={backup}>
             <button
               type="button"
-              aria-label="Privacy and data"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary press"
+              aria-label="Privacy, data and backup"
+              className="press flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-primary shadow-raised"
             >
-              <ShieldCheck className="h-5 w-5" />
+              <ShieldCheck className="size-5" />
             </button>
           </PrivacySheet>
         </motion.header>
 
         {notice && (
-          <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-[var(--accent)]/15 px-4 py-3 text-sm leading-relaxed text-[oklch(0.36_0.07_60)]">
-            <Moon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent/12 px-4 py-3 text-sm leading-relaxed text-[oklch(0.36_0.07_60)] shadow-[0_0_0_1px_var(--hairline)]">
+            <Moon className="mt-0.5 size-4 shrink-0" aria-hidden />
             <p>{notice}</p>
           </div>
         )}
 
-        {/* growth card — the anchor of the reveal, appears first */}
-        <motion.div {...reveal(0.15, true)}>
-        <Card className="mt-6 overflow-hidden border-none bg-card shadow-sm ring-1 ring-foreground/[0.06]">
-          <CardContent className="flex flex-col items-center px-6 pb-2 pt-4">
-            <div className="flex w-full items-center justify-between gap-2">
-              <Badge variant="secondary" className="min-w-0 max-w-[55%] shrink justify-start rounded-full px-3 py-1 text-[0.7rem] font-medium tracking-wide text-secondary-foreground">
-                <span className="truncate">{goalName}</span>
-              </Badge>
-              <Badge
-                variant="outline"
-                className="shrink-0 whitespace-nowrap rounded-full border-none bg-transparent px-0 text-[0.7rem] font-medium text-muted-foreground"
-              >
-                {stageLabel(growth, journeyDay)}
-              </Badge>
+        {/* the plant stands on the page itself, with nothing boxed around it */}
+        <motion.section className="flex flex-1 flex-col items-center justify-center py-4" {...reveal(0.15, true)}>
+          <div className={"relative aspect-square " + (notice ? "h-[clamp(9rem,27dvh,16rem)]" : "h-[clamp(10rem,33dvh,19rem)]")}>
+            <div className={"halo breathe absolute -inset-[16%] " + (growth.dormant ? "saturate-50" : "")} aria-hidden />
+            <PlantVisual
+              type={plantType}
+              growth={growth}
+              animateIn={revealing}
+              reducedMotion={reduce}
+              className="relative h-full w-full"
+            />
+          </div>
+
+          <p className="eyebrow mt-5 max-w-[18rem] truncate">{goalName}</p>
+          <h2 className="heading mt-1 text-[1.75rem] leading-tight text-foreground">{STAGE_META[growth.stage].label}</h2>
+
+          <div className="mt-3 w-full max-w-[15rem]">
+            <Progress value={progress} aria-label={growth.dormant ? "Progress to waking up" : "Progress to the next stage"} className="h-1.5 bg-primary/10" />
+            <div className="mt-2 flex justify-between gap-3 text-[0.8125rem] font-medium tabular-nums text-muted-foreground">
+              <span>{stageDetail(growth, journeyDay)}</span>
+              <span>{progress}%</span>
             </div>
+          </div>
+        </motion.section>
 
-            <div className="aspect-square h-[clamp(9.5rem,26.5dvh,14rem)]">
-              <PlantVisual
-                type={plantType}
-                growth={growth}
-                animateIn={revealing}
-                reducedMotion={reduce}
-                className="h-full w-full"
-              />
-            </div>
-
-            <div className="mb-1 flex w-full items-center gap-3">
-              <Sprout className="h-4 w-4 shrink-0 text-[var(--sprout)]" />
-              <Progress value={progress} className="h-1.5" />
-              <span className="w-9 shrink-0 text-right text-xs font-medium text-muted-foreground">
-                {progress}%
-              </span>
-            </div>
-            <p className="pb-1 pt-1 text-center text-sm text-muted-foreground">
-              Showing up grows it. Reflecting roots it.
-            </p>
-          </CardContent>
-        </Card>
-        </motion.div>
-
-        {/* streak + reflection stats */}
-        <motion.div className="mt-4 grid grid-cols-3 gap-3" {...reveal(0.8)}>
-          <Card className="border-none bg-card shadow-sm ring-1 ring-foreground/[0.06]">
-            <CardContent className="flex flex-col gap-1 px-3 py-1">
-              <div className="flex items-center gap-1 text-muted-foreground">
-                <Flame className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                <span className="text-[0.7rem] font-medium">Streak</span>
-              </div>
-              <p className="font-heading text-2xl font-medium text-foreground">
-                {streak} <span className="text-xs font-sans font-normal text-muted-foreground">{streak === 1 ? "day" : "days"}</span>
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="border-none bg-card shadow-sm ring-1 ring-foreground/[0.06]">
-            <CardContent className="flex flex-col gap-1 px-3 py-1">
-              <div className="flex items-center gap-1 text-muted-foreground">
-                <Droplet className="h-4 w-4 shrink-0 text-[var(--sprout)]" />
-                <span className="text-[0.7rem] font-medium">Reflections</span>
-              </div>
-              <p className="font-heading text-2xl font-medium text-foreground">
-                {reflections}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="border-none bg-card shadow-sm ring-1 ring-foreground/[0.06]">
-            <CardContent className="flex flex-col gap-1 px-3 py-1">
-              <div className="flex items-center gap-1 text-muted-foreground">
-                <Leaf className="h-4 w-4 shrink-0 text-primary" />
-                <span className="text-[0.7rem] font-medium">Longest</span>
-              </div>
-              <p className="font-heading text-2xl font-medium text-foreground">
-                {longestStreak} <span className="text-xs font-sans font-normal text-muted-foreground">{longestStreak === 1 ? "day" : "days"}</span>
-              </p>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* spacer pushes CTA + log link down on tall screens */}
-        <div className="flex-1" />
-
-        <motion.button
-          type="button"
-          onClick={onViewLog}
-          className="press mt-6 flex min-h-12 items-center justify-between rounded-2xl bg-secondary/60 px-4 text-sm font-medium text-secondary-foreground hover:bg-secondary"
-          {...reveal(1.1)}
-        >
-          View growth log & streak history
-          <ChevronRight className="h-4 w-4" />
-        </motion.button>
+        {/* everything else lives on one quiet surface */}
+        <motion.section className="rounded-3xl bg-card shadow-raised" aria-label="Your progress" {...reveal(0.8)}>
+          <p className="px-4 pt-4 text-center text-sm text-muted-foreground">Showing up grows it. Reflecting roots it.</p>
+          <dl className="grid grid-cols-3 divide-x divide-hairline py-3.5">
+            <Stat icon={Flame} color="text-accent" label="Streak" value={streak} unit="day" />
+            <Stat icon={Droplet} color="text-sprout" label="Reflections" value={reflections} />
+            <Stat icon={Leaf} color="text-primary" label="Longest" value={longestStreak} unit="day" />
+          </dl>
+          <button
+            type="button"
+            onClick={onViewLog}
+            className="press flex min-h-12 w-full items-center justify-between rounded-b-3xl border-t border-hairline px-5 text-sm font-medium text-foreground hover:bg-well/60"
+          >
+            View growth log
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+          </button>
+        </motion.section>
 
         {/* stays on screen when a short phone (or Safari's toolbars) makes Home scroll */}
         <motion.div
-          className="sticky bottom-0 z-10 -mx-5 bg-gradient-to-t from-background from-75% to-transparent px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 tall:pb-10"
+          className="sticky bottom-0 z-10 -mx-5 bg-gradient-to-t from-background from-75% to-transparent px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-4 tall:pb-10"
           {...reveal(1.3)}
         >
           <Button
             size="cta"
             onClick={onCheckIn}
             disabled={checkedInToday}
-            className="disabled:opacity-100 disabled:bg-secondary disabled:text-secondary-foreground"
+            className="disabled:bg-well disabled:text-secondary-foreground disabled:opacity-100 disabled:shadow-well"
           >
             {checkedInToday ? (
               <>
@@ -240,6 +193,22 @@ export function HomeScreen({
             )}
           </Button>
         </motion.div>
+    </div>
+  )
+}
+
+/** One number, with its unit read out properly by screen readers. */
+function Stat({ icon: Icon, color, label, value, unit }: { icon: LucideIcon; color: string; label: string; value: number; unit?: string }) {
+  return (
+    <div className="flex flex-col-reverse items-center gap-0.5 px-1 text-center">
+      <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+        <Icon className={"size-3.5 shrink-0 " + color} aria-hidden />
+        {label}
+      </dt>
+      <dd className="heading text-[1.75rem] leading-tight tabular-nums text-foreground">
+        {value}
+        {unit && <span className="ml-1 font-sans text-xs font-normal tracking-normal text-muted-foreground">{value === 1 ? unit : unit + "s"}</span>}
+      </dd>
     </div>
   )
 }

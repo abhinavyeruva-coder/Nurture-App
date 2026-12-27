@@ -24,16 +24,24 @@ This is NOT just a streak app. It's a self-awareness tool disguised as a habit a
 - Premium wellness app feel — clean, minimal, Gen Z friendly
 - Mobile container: ~420px max-width, centered, with proper safe-area-inset-top padding
 
+## Surfaces, type and motion
+
+- Three surfaces, set in `src/index.css`: `bg-well shadow-well` (pressed in) < the page < `bg-card shadow-raised` (raised). Don't add borders or `shadow-sm`; the shadows carry their own hairline. Dividers use `hairline`. Primary buttons use `shadow-lift`.
+- `heading` for Fraunces (tight tracking, light weight), `eyebrow` for small uppercase labels, `tabular-nums` on numbers that change or line up.
+- `canvas` is the paper grain plus two soft washes. It's static images, not an SVG filter or a `blur()`, so it costs nothing to scroll. Keep the grain barely visible.
+- `halo breathe` is the warm light behind the plant. With reduced motion it only changes brightness.
+- Animate `transform` strings, `opacity` and `filter` (not Motion's `x`/`scale` shorthands) for anything that loops, so the browser can run it off the main thread.
+
 ## Screens built so far
 
-- **Onboarding (first run)** — 7-step flow shown when there's no saved profile: (1) Welcome, (2) Name, (3) Habit, (4) Why it matters, (5) When (Morning/Afternoon/Evening/Anytime chips), (6) Choose your plant (Succulent / Flower / Herb / Sapling, mature-form picker), (7) The planting moment (seed drops + buries, then "Your journey to {habit} starts now, {name}."). Progress dots count steps 2–6. On finish it saves a `UserProfile` to localStorage and springs into Home (continuous reveal — see below).
-- **Home screen** — Welcome header (`Welcome back, {name}`), a kind notice after missed days, plant card showing the user's chosen plant species at its current growth stage + stage label ("Sapling — 5 days until Budding", or "Seed — Day 1 of your journey" for a new user, "Budding — resting" while dormant), stage-progress bar, 3 stat cards (Streak / Reflections / Longest), link to Growth Log, check-in CTA (persists "Checked in ✓" when today is already logged).
+- **Onboarding (first run)** — 7-step flow shown when there's no saved profile: (1) Welcome, (2) Name, (3) Habit, (4) Why it matters, (5) When (Morning/Afternoon/Evening/Anytime chips), (6) Choose your plant (Succulent / Flower / Herb / Sapling, mature-form picker), (7) The planting moment (a seed drops into the same pot Home shows, then "It's planted, {name}." with the habit on its own line under "Your one habit", so any phrasing reads right). Progress dots count steps 2–6. On finish it saves a `UserProfile` to localStorage and springs into Home (continuous reveal — see below).
+- **Home screen** — Welcome header, a kind notice after missed days, then the plant standing directly on the page (no card) with its habit, stage name, progress bar and what's left ("5 days until Budding", "Day 1 of your journey" for a new user, "Resting" while dormant). Below it, one surface holds the tagline, the 3 stats (Streak / Reflections / Longest) and the Growth Log link. Check-in CTA persists "Checked in ✓" when today is already logged.
 - **Daily Check-in** — Branches based on Yes/No answer, one question per screen, soft transitions
   - Yes flow: "How did it feel?" / "What helped you show up today?"
   - No flow: "What got in the way?" / "What would make tomorrow different?"
   - Yes confirmation: "Your plant has been watered. See you tomorrow."
   - No confirmation: "Honesty is its own kind of growth."
-  - The loader and confirmation show the user's own plant (`PlantVisual`); the roots draw in on the confirmation
+  - After the last answer, waiting, reading the reply and the confirmation are one full-screen scene (`ReflectionRitual`), never a sheet or card: the user's own words drift and dissolve into motes that settle in the soil, the same plant rises to make room, and the reply comes into focus word by word. The roots draw in on the confirmation
   - Yes increments streak. No does NOT increment streak. Both count toward Reflections counter if user wrote a response. Every check-in is saved to the profile's `checkIns[]` in localStorage.
 - **Growth Log** — Monthly calendar view (driven by the profile's real `checkIns`) with green dots for Yes days, soft red for No days, neutral for empty. Today has a subtle ring. Tapping a checked-in day opens a sheet with both reflections and the AI's reply if there was one. Legend: filled green = "Showed up", outlined red = "Reflected" (the shape differs so it doesn't rely on color).
 
@@ -93,7 +101,7 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 
 ## What's coming after that (Phase 3+)
 
-- User **accounts + cloud** storage — currently persisted to `localStorage` (single browser, single user; survives refresh but not device changes / clearing storage). Real accounts + sync still to do. Until then, a simple backup/restore would protect people's plants.
+- User **accounts + cloud** storage — currently persisted to `localStorage` (single browser, single user; survives refresh but not device changes / clearing storage). Real accounts + sync still to do. Until then, Privacy & Data has backup and restore.
 - Push notifications / daily reminders
 - Monetization (TBD — likely tied to AI insight depth, premium reflection features, plant cosmetics)
 - Extend premium per-stage art beyond the 4 species if more living things are added
@@ -128,12 +136,16 @@ The user picks a **species** at onboarding (`succulent` / `flower` / `herb` / `s
 - `src/components/SupportScreen.tsx` — crisis support screen, used by check-in and onboarding.
 - `src/components/BottomSheet.tsx` — the one bottom sheet (Radix Dialog + Motion). Swipe down, tap outside, Escape or the button closes it. If the content scrolls, only the top of the sheet drags.
 - `src/components/AiLabel.tsx` — the "AI" tag for words the AI really wrote.
-- `src/components/PrivacySheet.tsx` — Privacy & Data copy in a `BottomSheet`. Opened from Home's shield button, onboarding's welcome screen and the "why" step.
+- `src/components/PrivacySheet.tsx` — Privacy & Data copy in a `BottomSheet`. Opened from Home's shield button, onboarding's welcome screen and the "why" step. Shows `BackupPanel` on top when given `backup` (not on the "why" step).
+- `src/components/BackupPanel.tsx` + `src/lib/backup.ts` — save (share sheet on phones, download elsewhere), copy, and restore by file or paste. `readBackup` is all-or-nothing, and nothing is replaced until the user confirms. **If `UserProfile` or `CheckInRecord` changes, update `readBackup` and `tests/backup.test.ts`**, or the new field is dropped on restore.
+- `src/components/InstallTip.tsx` + `src/lib/install.ts` — dismissible "Add to Home Screen first" tip on the welcome screen, iPhone Safari only. Don't show it to people who already have a plant: the installed app would start empty.
+- `src/components/ReflectionRitual.tsx` — the scene after the last answer, with phases `absorb` → `reply` → `done`. `src/lib/phrases.ts` picks the floating phrases. `MIN_ABSORB_MS` (0.9s, in `CheckInScreen`) is the shortest wait; support skips it.
+- `src/lib/motion.ts` — shared easing, `screenMotion` (screens rise) and `stepMotion` (steps glide, reversed when going back).
 - `src/lib/reflect.ts` — builds the AI request, calls `/api/reflect`, returns a `ReflectResult` (`text`, `needsSupport`, `source`). Shared with `api/reflect.ts`, so it must use relative imports.
 - `tests/` — `npm test` (Node's built-in runner; Anthropic is mocked). Add a case to `safety.test.ts` whenever the phrase list changes.
 - `src/components/OnboardingFlow.tsx` — the 7-step flow (slide/spring transitions, progress dots for steps 2–6, per-step validation). Contains `PlantingMoment` (Screen 7): seed drops with a spring + buries (soft easeOut), then the personalized message + "Start growing".
-- `src/components/AppFrame.tsx` — the single mobile shell (≤420px, centered, ambient blobs). Does NOT handle safe-area padding (see gotcha below).
-- `src/components/HomeScreen.tsx` — header, missed-day notice, plant card (label + progress), 3 stat cards (Streak / Reflections / Longest), log link, check-in CTA. Takes one `growth` object. The `reveal()` helper drives the spring-staggered onboarding entrance.
+- `src/components/AppFrame.tsx` — the single mobile shell (≤420px, centered) and the paper `canvas` behind everything. Does NOT handle safe-area padding (see gotcha below).
+- `src/components/HomeScreen.tsx` — header, missed-day notice, the plant with its stage and progress, one surface with the stats and log link, check-in CTA. Takes one `growth` object. The `reveal()` helper drives the spring-staggered onboarding entrance.
 - `src/components/PlantVisual.tsx` — the user's plant on Home and in check-in. Takes `type` + `growth`, swaps only the plant when the stage or dormancy changes, pulses the glow, and describes the picture for screen readers. `growRoots` draws the roots in.
 - `src/components/PlantArt.tsx` — **the premium illustration system.** Shared `PlantDefs` (gradients + soft-shadow filters; takes `reflections` and `dormant` to set the colors), `PremiumPot` (cutaway front with the roots), `GroundShadow`, `PLANT_GLOW`. Shared `SeedStage` (buried seed). Per-species stage bodies (`FlowerStage` / `SucculentStage` / `HerbStage` / `TreeStage`) built from shared `Stem`/`Leaf`/`Pop` spring helpers. `PlantStageBody` routes type+stage+dormant; droop is handled by `Leaf`, `Canopy` and `HangingFlower` through the `Dormant` context. `PlantArt` is the picker cell (fully grown, full roots). Shared viewBox `0 0 64 66`, oklch palette.
 - `src/components/CheckInScreen.tsx` — the Yes/No branching check-in. `YES_COPY` / `NO_COPY` hold the per-branch copy. Remembers the plant as it was `before`, to tell whether the check-in woke it.

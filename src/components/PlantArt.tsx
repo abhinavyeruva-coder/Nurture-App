@@ -50,7 +50,7 @@ export function PlantDefs({ reflections, dormant = false }: { reflections: numbe
   return (
     <defs>
       {/* shared scene */}
-      <radialGradient id="pl-sun" cx="50%" cy="42%" r="55%">
+      <radialGradient id="pl-sun" cx="50%" cy="50%" r="50%">
         <stop offset="0%" stopColor="oklch(0.93 0.06 80)" stopOpacity="1" />
         <stop offset="100%" stopColor="oklch(0.93 0.06 80)" stopOpacity="0" />
       </radialGradient>
@@ -330,7 +330,8 @@ function Pop({ children, origin = "50% 100%", animate, delay }: { children: Reac
 // top peeking out, with a small contact shadow. Used by every plant.
 // ===========================================================================
 
-export function SeedStage({ animate }: { animate: boolean }) {
+/** `drop` plays the planting: the seed falls in from above, then soil closes over it. */
+export function SeedStage({ animate, drop = false }: { animate: boolean; drop?: boolean }) {
   const seed = (
     <>
       <ellipse cx="32" cy="45.4" rx="2.4" ry="3" fill="url(#pl-seed)" transform="rotate(-12 32 45.4)" />
@@ -342,9 +343,9 @@ export function SeedStage({ animate }: { animate: boolean }) {
       {animate ? (
         <motion.g
           style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
-          initial={{ y: -5, opacity: 0 }}
+          initial={{ y: drop ? -44 : -5, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={SPRING}
+          transition={drop ? { ...SPRING, delay: 0.35, opacity: { duration: 0.3, delay: 0.35 } } : SPRING}
         >
           {seed}
         </motion.g>
@@ -352,9 +353,16 @@ export function SeedStage({ animate }: { animate: boolean }) {
         seed
       )}
       {/* soil mound buries the lower ~75% of the seed */}
-      <path d="M24.5 48 Q32 43.4 39.5 48 Q32 49.3 24.5 48 Z" fill="url(#pl-soil)" />
-      {/* soft contact shadow where the seed meets the soil */}
-      <ellipse cx="32" cy="44.1" rx="2.7" ry="0.7" fill="#241c14" opacity="0.22" />
+      <motion.g
+        style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
+        initial={drop && animate ? { scaleY: 0, opacity: 0 } : false}
+        animate={{ scaleY: 1, opacity: 1 }}
+        transition={{ delay: 1.15, duration: 0.55, ease: "easeOut" }}
+      >
+        <path d="M24.5 48 Q32 43.4 39.5 48 Q32 49.3 24.5 48 Z" fill="url(#pl-soil)" />
+        {/* soft contact shadow where the seed meets the soil */}
+        <ellipse cx="32" cy="44.1" rx="2.7" ry="0.7" fill="#241c14" opacity="0.22" />
+      </motion.g>
     </>
   )
 }

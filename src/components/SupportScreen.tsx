@@ -37,7 +37,7 @@ export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: 
         <h2
           ref={heading}
           tabIndex={-1}
-          className="font-heading text-3xl font-medium leading-tight text-foreground outline-none"
+          className="heading text-3xl leading-tight text-foreground outline-none"
         >
           You don't have to carry this alone.
         </h2>
@@ -79,7 +79,7 @@ export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: 
           href="https://findahelpline.com"
           target="_blank"
           rel="noreferrer"
-          className="flex min-h-11 items-center justify-center text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4"
+          className="press flex min-h-11 items-center justify-center text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4"
         >
           Outside the US? Find a helpline
         </a>
