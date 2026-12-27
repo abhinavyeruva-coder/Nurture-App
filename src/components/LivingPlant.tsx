@@ -43,7 +43,7 @@ const STILL = turn(0)
 
 interface LivingPlantProps {
   type: PlantType
-  growth: Pick<Growth, "stage" | "dormant">
+  growth: Pick<Growth, "stage" | "reflections" | "dormant">
   animateIn: boolean
   /** lets people tap it */
   tappable: boolean
@@ -55,7 +55,7 @@ interface LivingPlantProps {
  * The plant itself, moving in the wind and answering a tap. Drawn as stacked
  * pictures (see PlantLayer), each with its own rhythm, over the pot in PlantVisual.
  */
-export function LivingPlant({ type, growth: { stage, dormant }, animateIn, tappable, perk }: LivingPlantProps) {
+export function LivingPlant({ type, growth: { stage, reflections, dormant }, animateIn, tappable, perk }: LivingPlantProps) {
   // The old plant is still leaving while the new one arrives, so each only clears its own.
   const body = useRef<HTMLDivElement | null>(null)
   const layers = useRef(new Map<PlantLayer, HTMLDivElement>())
@@ -83,7 +83,8 @@ export function LivingPlant({ type, growth: { stage, dormant }, animateIn, tappa
 
   /** Swings away from the finger and settles. Starts from wherever it is, so quick taps never jump. */
   const rustle = (e: MouseEvent<HTMLButtonElement>) => {
-    playSound("rustle", { resting: dormant })
+    // a seed sounds the same for everyone, so Day 4 stays a surprise
+    playSound("plant", { species: stage === "seed" ? undefined : type, depth: Math.min(reflections, 15) / 15, resting: dormant })
     buzz(8)
     const box = e.currentTarget.getBoundingClientRect()
     // a keyboard press has no position, so it swings right

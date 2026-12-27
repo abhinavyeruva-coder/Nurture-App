@@ -118,7 +118,7 @@ export function BackupPanel({ profile, onRestore }: BackupProps) {
           <Button size="cta" onClick={() => onRestore(found)}>
             {profile ? "Replace my plant" : "Restore this plant"}
           </Button>
-          <Button size="cta" variant="ghost" className="h-11" onClick={() => setFound(null)}>
+          <Button size="cta" variant="ghost" data-tap="back" className="h-11" onClick={() => setFound(null)}>
             Cancel
           </Button>
         </div>

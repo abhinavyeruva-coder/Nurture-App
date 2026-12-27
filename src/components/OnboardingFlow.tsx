@@ -17,7 +17,7 @@ import { SupportScreen } from "@/components/SupportScreen"
 import { EASE, stepMotion } from "@/lib/motion"
 import { formatTime, reminderTimeFor } from "@/lib/reminder"
 import { detectCrisis } from "@/lib/safety"
-import { buzz, playSound, startMusic, stopMusic } from "@/lib/sound"
+import { buzz, playSound, setWriting, silence, startMusic, stopMusic } from "@/lib/sound"
 import { saveReminder } from "@/lib/saveReminder"
 import { createProfile, type PlantType, type UserProfile } from "@/lib/profile"
 
@@ -85,6 +85,9 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
 
   // It plays through setup and fades out over the start of Home.
   useEffect(() => () => stopMusic(5), [])
+  // It steps back while they write. Moving on counts as done, since a text box
+  // that's taken off the page doesn't always say it lost focus.
+  useEffect(() => () => setWriting(false), [step])
 
   const startTour = () => {
     startMusic()
@@ -100,7 +103,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
   // People can tell us something serious here too, so check before moving on.
   const nextAfter = (text: string) => {
     if (detectCrisis(text)) {
-      stopMusic(1.5)
+      silence()
       setSupport(true)
     } else next()
   }
@@ -137,7 +140,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
   }
 
   return (
-    <div className={screenRoot}>
+    <div className={screenRoot} onFocus={(e) => setWriting(e.target.matches("textarea, input:not([type=time])"))} onBlur={() => setWriting(false)}>
       {!replant && (
         <div className="relative z-20 h-0">
           <SoundButton className="absolute -right-2 top-0" />
@@ -148,6 +151,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
           <button
             type="button"
             aria-label="Back"
+            data-tap="back"
             onClick={back}
             className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
           >
@@ -301,7 +305,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
                     <button
                       key={opt.id}
                       type="button"
-                      data-tap="pill"
+                      data-tap="flick"
                       data-step={i + 1}
                       onClick={() => setPlant(opt.id)}
                       aria-pressed={selected}

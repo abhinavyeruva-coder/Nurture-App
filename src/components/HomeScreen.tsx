@@ -124,7 +124,7 @@ export function HomeScreen({
                 <Share className="size-[1.125rem]" />
               </ShareButton>
             )}
-            <button type="button" aria-label="Greenhouse" onClick={onViewGreenhouse} className={HEADER_BUTTON}>
+            <button type="button" aria-label="Greenhouse" data-tap="open" data-step={4} onClick={onViewGreenhouse} className={HEADER_BUTTON}>
               <GreenhouseIcon className="size-[1.1875rem]" />
             </button>
             <SettingsButton {...settings} />
@@ -160,6 +160,8 @@ export function HomeScreen({
               <p className="mt-1 text-sm text-muted-foreground">Fully grown, after {growth.growthDays} days of showing up</p>
               <button
                 type="button"
+                data-tap="open"
+                data-step={4}
                 onClick={onHarvest}
                 className="press mt-3 flex min-h-11 items-center gap-2 rounded-full bg-card px-5 text-sm font-semibold text-primary shadow-raised"
               >
@@ -188,6 +190,7 @@ export function HomeScreen({
           </dl>
           <button
             type="button"
+            data-tap="open"
             onClick={onViewLog}
             className="press flex min-h-12 w-full items-center justify-between rounded-b-3xl border-t border-hairline px-5 text-sm font-medium text-foreground hover:bg-well/60"
           >
@@ -203,6 +206,7 @@ export function HomeScreen({
         >
           <Button
             size="cta"
+            data-step={0}
             onClick={onCheckIn}
             disabled={checkedInToday}
             className="disabled:bg-well disabled:text-secondary-foreground disabled:opacity-100 disabled:shadow-well"

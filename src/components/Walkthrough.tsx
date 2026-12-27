@@ -82,7 +82,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
           <button
             type="button"
             aria-label="Back"
-            data-tap={index === 0 ? undefined : "none"}
+            data-tap={index === 0 ? "back" : "none"}
             onClick={() => (index === 0 ? onBack() : go(index - 1))}
             className="press -ml-2 flex size-11 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
           >

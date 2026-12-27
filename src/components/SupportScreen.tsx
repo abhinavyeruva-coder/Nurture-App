@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { MessageCircle, Phone } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { silence } from "@/lib/sound"
 
 interface SupportScreenProps {
   /** the AI's own words, when it was the AI that noticed; omitted for on-device matches */
@@ -22,6 +23,7 @@ export function SupportScreen({ message, sentToAi = false, doneLabel, onDone }: 
 
   // Move screen readers here; the button they just pressed no longer exists.
   useEffect(() => {
+    silence()
     heading.current?.focus({ preventScroll: true })
   }, [])
 

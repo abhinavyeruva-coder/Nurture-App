@@ -2,9 +2,10 @@
 // follow a tap, and nothing here can throw: a phone that won't play a sound
 // just stays quiet.
 // Relative imports only: tests load this file directly.
-import { createMixer, type Mixer } from "./instruments"
+import { createMixer, shade, type Mixer } from "./instruments"
 import { startBand, type Band } from "./music"
-import { LADDER, RECIPES, RECORDINGS, noteFor, type SoundName, type SoundOptions } from "./soundbook"
+import { LADDER, RECIPES, RECORDINGS, lean, nextTake, noteFor, type RecordingName, type SoundName, type SoundOptions } from "./soundbook"
+import { startSwirl, type Swirl } from "./thinking"
 
 const STORAGE_KEY = "nurture_sound"
 /** Sounds asked for before the browser allowed any are dropped if they'd come this late (ms). */
@@ -50,7 +51,9 @@ interface Player extends Mixer {
 }
 let player: Player | null = null
 let resting: ReturnType<typeof setTimeout> | undefined
-const recordings = new Map<SoundName | "music", AudioBuffer>()
+const recordings = new Map<RecordingName, AudioBuffer>()
+/** Goes up each time everything is hushed, so a sound asked for before that can't slip out after it. */
+let hushes = 0
 
 /**
  * Call straight from a tap that a sound will follow. iPhones only let audio
@@ -69,7 +72,7 @@ export function wakeSound(): void {
       // Music shouldn't follow them out of the app.
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) hush()
-        else if (band) wakeSound()
+        else if (band || swirl) wakeSound()
       })
     }
     const { ctx, master } = player
@@ -89,13 +92,14 @@ function ease(param: AudioParam, to: number, at: number, time: number) {
 }
 
 /** Quickly and quietly turns everything down, then lets the phone rest. */
-function hush(): void {
+function hush(time = 0.03): void {
+  hushes++
   if (!player) return
   try {
     const { ctx, master } = player
-    ease(master.gain, 0, ctx.currentTime, 0.03)
+    ease(master.gain, 0, ctx.currentTime, time)
     clearTimeout(resting)
-    resting = setTimeout(() => ctx.suspend().catch(() => {}), 220)
+    resting = setTimeout(() => ctx.suspend().catch(() => {}), 40 + time * 6000)
   } catch {
     // Already quiet.
   }
@@ -103,11 +107,11 @@ function hush(): void {
 
 function restLater(): void {
   clearTimeout(resting)
-  if (!band) resting = setTimeout(hush, IDLE)
+  if (!band) resting = setTimeout(() => hush(), IDLE)
 }
 
 function loadRecordings(ctx: AudioContext): void {
-  for (const [name, url] of Object.entries(RECORDINGS) as [SoundName | "music", string][]) {
+  for (const [name, url] of Object.entries(RECORDINGS) as [RecordingName, string][]) {
     fetch(url)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("missing"))))
       .then((data) => ctx.decodeAudioData(data))
@@ -121,22 +125,26 @@ export function playSound(name: SoundName, options: SoundOptions = {}): void {
   if (!player || !soundOn()) return
   const { ctx, effects, music, master } = player
   const asked = performance.now()
+  const before = hushes
   restLater()
   ctx
     .resume()
     .then(() => {
-      if (performance.now() - asked > TOO_LATE || document.hidden) return
+      if (performance.now() - asked > TOO_LATE || document.hidden || hushes !== before) return
       ease(master.gain, 1, ctx.currentTime, 0.01)
       const at = ctx.currentTime + 0.01
+      const take = nextTake(name)
+      const out = take ? shade(ctx, effects, take.force, take.bright) : effects
       const recording = recordings.get(name)
       if (recording) {
         const source = ctx.createBufferSource()
         source.buffer = recording
-        if (name === "tap" || name === "pill" || name === "card") source.playbackRate.value = 2 ** ((noteFor(options.step) - LADDER[2]) / 12)
-        source.connect(effects)
+        const climbs = name === "tap" || name === "flick" || name === "open" || name === "card"
+        source.playbackRate.value = 2 ** (((climbs ? noteFor(options.step) - LADDER[2] : 0) + lean(take?.bend).tune) / 12)
+        source.connect(out)
         source.start(at)
       } else {
-        RECIPES[name](ctx, effects, at, options)
+        RECIPES[name](ctx, out, at, { ...options, bend: take?.bend })
       }
       const room = STINGERS[name]
       if (band && room) {
@@ -148,6 +156,7 @@ export function playSound(name: SoundName, options: SoundOptions = {}): void {
 }
 
 let wantsMusic = false
+let writing = false
 let band: Band | null = null
 
 /** Fades the onboarding music in, now or as soon as the browser allows it. */
@@ -163,7 +172,7 @@ function strikeUp(): void {
     .resume()
     .then(() => {
       if (!wantsMusic || band || !soundOn() || document.hidden) return
-      band = startBand(ctx, music, recordings.get("music"))
+      band = startBand(ctx, music, recordings.get("music"), writing)
       restLater()
     })
     .catch(() => {})
@@ -178,6 +187,54 @@ export function stopMusic(seconds = 4): void {
     // It had already stopped.
   }
   band = null
+}
+
+/** Tells the music they're writing, so it steps back until they're done. */
+export function setWriting(on: boolean): void {
+  if (writing === on) return
+  writing = on
+  try {
+    band?.typing(on)
+  } catch {
+    // Nothing playing.
+  }
+}
+
+let wantsSwirl = false
+let swirl: Swirl | null = null
+
+/** The breeze and shimmer while the AI thinks. Plays until `stopThinking`. */
+export function startThinking(): void {
+  if (!player || !soundOn()) return
+  wantsSwirl = true
+  const { ctx, effects } = player
+  const before = hushes
+  restLater()
+  ctx
+    .resume()
+    .then(() => {
+      if (!wantsSwirl || swirl || hushes !== before || document.hidden) return
+      swirl = startSwirl(ctx, effects, recordings.get("thinking"))
+    })
+    .catch(() => {})
+}
+
+/** Lets it settle over about `seconds`. Play "reveal" with it when there's a reply to read. */
+export function stopThinking(seconds = 1.6): void {
+  wantsSwirl = false
+  try {
+    swirl?.stop(seconds)
+  } catch {
+    // It had already stopped.
+  }
+  swirl = null
+}
+
+/** For the support screen: everything fades within a moment, and nothing comes back on its own. */
+export function silence(): void {
+  stopThinking(0.5)
+  stopMusic(0.8)
+  hush(0.12)
 }
 
 /** A light tap from phones that can (Android; iPhones don't allow it on the web). Follows the same switch. */

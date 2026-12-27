@@ -1,14 +1,24 @@
 // The onboarding music: slow electric piano chords with a kalimba wandering
 // over them. It's made up as it goes, so it never loops in a way you'd notice.
 // Relative imports only: tests load this file directly.
+import { lightAt, type Light } from "./daylight"
 import { kalimba, pad, rhodes } from "./instruments"
 import { LADDER } from "./soundbook"
 
 /** Seconds per bar. Eight beats of 0.7. */
 export const BAR = 5.6
 const BEAT = BAR / 8
-/** Kept well under the effects. It's there to be missed, not noticed. */
-export const MUSIC_LEVEL = 0.65
+/** A whisper under the effects. It's there to be missed, not noticed. */
+export const MUSIC_LEVEL = 0.36
+/** How much of that is left while they're writing. */
+export const TYPING_LEVEL = 0.7
+/** Airy in the morning, cozy at night: where the top end is cut off (Hz), and how much it's lifted (dB). Most of the music is below 1000 Hz, so it takes low cuts to hear. */
+export const WARMTH: Record<Light, { cut: number; air: number }> = {
+  morning: { cut: 5200, air: 5 },
+  midday: { cut: 2600, air: 2.5 },
+  evening: { cut: 1100, air: 0 },
+  night: { cut: 650, air: 0 },
+}
 
 /** Cmaj9, Am7, Fmaj9, Gsus, Cmaj9, Em7, Fmaj9, Gsus: each leans into the next and never quite ends. */
 const CHORDS = [
@@ -67,16 +77,29 @@ export function playBar(ctx: BaseAudioContext, out: AudioNode, at: number, notes
 }
 
 export interface Band {
+  /** Steps back while they write, and returns after. */
+  typing: (on: boolean) => void
   /** Eases it down over `seconds`, then lets go of everything. Starting again meanwhile is a crossfade. */
   stop: (seconds: number, onDone: () => void) => void
 }
 
 /** Starts from silence. Bars are written a couple of seconds ahead, so a busy page can't make it stumble. */
-export function startBand(ctx: BaseAudioContext, out: AudioNode, recording?: AudioBuffer): Band {
+export function startBand(ctx: BaseAudioContext, out: AudioNode, recording?: AudioBuffer, writing = false): Band {
   const fade = ctx.createGain()
   fade.gain.setValueAtTime(0, ctx.currentTime)
   fade.gain.setTargetAtTime(MUSIC_LEVEL, ctx.currentTime, 1.3)
-  fade.connect(out)
+  const { cut, air } = WARMTH[lightAt(new Date().getHours())]
+  const warmth = ctx.createBiquadFilter()
+  warmth.type = "lowpass"
+  warmth.Q.value = 0.3
+  warmth.frequency.value = cut
+  const lift = ctx.createBiquadFilter()
+  lift.type = "highshelf"
+  lift.frequency.value = 800
+  lift.gain.value = air
+  const room = ctx.createGain()
+  room.gain.value = writing ? TYPING_LEVEL : 1
+  fade.connect(warmth).connect(lift).connect(room).connect(out)
 
   let timer: ReturnType<typeof setInterval> | undefined
   if (recording) {
@@ -100,6 +123,12 @@ export function startBand(ctx: BaseAudioContext, out: AudioNode, recording?: Aud
   }
 
   return {
+    typing(on) {
+      const now = ctx.currentTime
+      room.gain.cancelScheduledValues(now)
+      // steps back promptly, returns gently
+      room.gain.setTargetAtTime(on ? TYPING_LEVEL : 1, now, on ? 0.35 : 0.8)
+    },
     stop(seconds, onDone) {
       clearInterval(timer)
       const now = ctx.currentTime
@@ -107,7 +136,7 @@ export function startBand(ctx: BaseAudioContext, out: AudioNode, recording?: Aud
       fade.gain.cancelScheduledValues(now)
       fade.gain.setTargetAtTime(0, now, seconds / 5)
       setTimeout(() => {
-        fade.disconnect()
+        room.disconnect()
         onDone()
       }, seconds * 1500)
     },

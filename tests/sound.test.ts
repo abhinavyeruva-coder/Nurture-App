@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { softLimit } from "../src/lib/instruments.ts"
-import { BAR, newTune, nextBar } from "../src/lib/music.ts"
-import { RECIPES, RECORDINGS, noteFor, type SoundName } from "../src/lib/soundbook.ts"
+import { BAR, MUSIC_LEVEL, TYPING_LEVEL, WARMTH, newTune, nextBar, startBand } from "../src/lib/music.ts"
+import { RECIPES, RECORDINGS, another, lean, nextTake, noteFor, type SoundName, type SoundOptions } from "../src/lib/soundbook.ts"
+import { SHIMMER, startSwirl } from "../src/lib/thinking.ts"
 
 // The module switches audio off after a while; don't keep the tests waiting for that.
 const realTimeout = globalThis.setTimeout
@@ -219,6 +220,170 @@ test("a recording takes over once it has loaded, and the notes cover for it if i
     assert.ok(log.started > 0)
   }
   delete RECORDINGS.tap
+})
+
+/** A context that writes down every pitch it's asked for and every level it's told to move to. */
+function recorder(currentTime = 0) {
+  const pitches: number[] = []
+  const eased: number[] = []
+  const filters: { frequency: { value: number } }[] = []
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime: (to: number) => eased.push(to), cancelScheduledValues() {} })
+  let stopped = 0
+  let started = 0
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), pan: param(), playbackRate: param(), connect: (n: unknown) => n, disconnect() {}, start: () => started++, stop: () => stopped++ })
+  const ctx = {
+    currentTime,
+    sampleRate: 8000,
+    destination: {},
+    createOscillator: () => {
+      const osc = node()
+      return { ...osc, start: () => (started++, pitches.push(osc.frequency.value)) }
+    },
+    createGain: node,
+    createBiquadFilter: () => {
+      const filter = node()
+      filters.push(filter)
+      return filter
+    },
+    createStereoPanner: node,
+    createBufferSource: node,
+    createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+  }
+  return { ctx: ctx as unknown as BaseAudioContext, out: node() as unknown as AudioNode, pitches, eased, filters, count: () => ({ started, stopped }) }
+}
+const fundamental = (name: SoundName, options: SoundOptions) => {
+  const { ctx, out, pitches } = recorder()
+  RECIPES[name](ctx, out, 0, options)
+  return pitches
+}
+
+test("the same tap never plays twice in a row, and stays within 3 to 5 percent", () => {
+  for (const name of ["tap", "back", "flick", "open", "card", "plant"] as const) {
+    let last = nextTake(name)
+    const seen = new Set<number>()
+    for (let i = 0; i < 300; i++) {
+      const take = nextTake(name)
+      assert.ok(take && last)
+      assert.notEqual(take.bend, last.bend)
+      assert.ok(Math.abs(take.bend - 1) >= 0.03 && Math.abs(take.bend - 1) <= 0.0501)
+      assert.ok(take.force > 0.8 && take.force < 1.15)
+      // notes move far less than the knock, so they stay in tune: under 12 hundredths of a semitone
+      assert.ok(Math.abs(lean(take.bend).tune) < 0.12)
+      seen.add(take.bend)
+      last = take
+    }
+    assert.equal(seen.size, 6)
+  }
+  // the big moments are always themselves
+  for (const name of ["water", "roots", "bloom", "planting", "reveal"] as const) assert.equal(nextTake(name), null)
+})
+
+test("picking one of several never repeats, whatever the dice say", () => {
+  for (const dice of [() => 0, () => 0.999999, Math.random]) {
+    let last = another("dice", 4, dice)
+    for (let i = 0; i < 50; i++) {
+      const pick = another("dice", 4, dice)
+      assert.ok(pick !== last && pick >= 0 && pick < 4)
+      last = pick
+    }
+  }
+})
+
+test("going back is lower than a tap, and a switch is higher and quieter in weight than both", () => {
+  const [back, tap, flick] = [fundamental("back", {})[0], fundamental("tap", {})[0], fundamental("flick", {})[0]]
+  assert.ok(back < tap && tap < flick)
+})
+
+test("a check-in climbs C, E, G, and a Yes and a No start on the same note", () => {
+  assert.deepEqual([2, 4, 5].map(noteFor), [72, 76, 79])
+})
+
+test("each species has its own voice, a seed gives nothing away, and deep roots ring underneath", () => {
+  const low = (options: SoundOptions) => Math.min(...fundamental("plant", options))
+  const average = (species: SoundOptions["species"]) => {
+    let sum = 0
+    for (let i = 0; i < 40; i++) sum += Math.max(...fundamental("plant", { species }).slice(0, 4))
+    return sum / 40
+  }
+  assert.ok(average("flower") > average("succulent"))
+  assert.ok(average("herb") > average("sapling"))
+  for (const species of ["succulent", "flower", "herb", "sapling"] as const) {
+    assert.ok(low({ species }) > 160)
+    assert.ok(low({ species, depth: 1 }) < 131)
+    // a resting plant only rustles, with no note at all
+    assert.equal(fundamental("plant", { species, depth: 1, resting: true }).length, 0)
+  }
+})
+
+test("the thinking sound keeps going until it's told to stop, then lets go of everything", async () => {
+  const { ctx, out, eased, count } = recorder()
+  const swirl = startSwirl(ctx, out)
+  const opening = count().started
+  assert.ok(opening > 0)
+  Object.assign(ctx, { currentTime: 6 })
+  await settle(260)
+  assert.ok(count().started > opening)
+  swirl.stop(0.01)
+  assert.equal(eased.at(-1), 0)
+  await settle(60)
+  const after = count().started
+  await settle(260)
+  assert.equal(count().started, after)
+  assert.ok(SHIMMER.every((note) => [0, 2, 4, 7, 9].includes(note % 12)))
+})
+
+test("the thinking sound follows the switch, never doubles up, and support cuts it off", async () => {
+  const { log } = browser()
+  const sound = await load()
+  sound.startThinking()
+  await settle()
+  assert.equal(log.started, 0)
+  sound.wakeSound()
+  sound.startThinking()
+  sound.startThinking()
+  await settle()
+  const once = log.started
+  assert.ok(once > 0)
+  // asked for just before support opens, so it must not slip out after
+  sound.playSound("reveal")
+  sound.silence()
+  await settle()
+  assert.equal(log.started, once)
+  await settle(1000)
+  assert.equal(log.suspended, 1)
+
+  const muted = browser({ saved: "off" })
+  const quiet = await load()
+  quiet.wakeSound()
+  quiet.startThinking()
+  await settle()
+  assert.equal(muted.log.contexts, 0)
+})
+
+test("a reply that beats the audio waking up never starts the breeze", async () => {
+  const { log, lock } = browser({ state: "suspended", locked: true })
+  const sound = await load()
+  sound.wakeSound()
+  sound.startThinking()
+  sound.stopThinking()
+  lock.open()
+  await settle()
+  assert.equal(log.started, 0)
+})
+
+test("the music is a whisper, steps back while they write, and gets cozier through the day", () => {
+  assert.ok(MUSIC_LEVEL >= 0.65 * 0.5 && MUSIC_LEVEL <= 0.65 * 0.6)
+  assert.equal(TYPING_LEVEL, 0.7)
+  const day = [WARMTH.morning, WARMTH.midday, WARMTH.evening, WARMTH.night]
+  for (let i = 1; i < day.length; i++) assert.ok(day[i].cut < day[i - 1].cut && day[i].air <= day[i - 1].air)
+  const { ctx, out, eased, filters } = recorder()
+  const band = startBand(ctx, out)
+  assert.equal(eased[0], MUSIC_LEVEL)
+  assert.ok(day.some(({ cut }) => cut === filters[0].frequency.value))
+  band.typing(true)
+  assert.equal(eased.at(-1), TYPING_LEVEL)
+  band.typing(false)
+  assert.equal(eased.at(-1), 1)
 })
 
 test("steps climb and stop at the top, and an ordinary tap sits below them", () => {

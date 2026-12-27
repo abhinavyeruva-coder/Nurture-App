@@ -11,6 +11,7 @@ import type { Growth } from "@/lib/growth"
 import { stepMotion } from "@/lib/motion"
 import type { PlantType } from "@/lib/profile"
 import { isEnough, type ReflectResult } from "@/lib/reflect"
+import { silence } from "@/lib/sound"
 import { DAY_ARRIVAL, STAGE_ARRIVAL, milestoneReached } from "@/lib/stages"
 
 export interface CheckInAnswers {
@@ -109,6 +110,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
   // Matched on the device: save the check-in, send nothing, and go straight to
   // support without playing a loader over those words.
   const showSupport = () => {
+    silence()
     onComplete({ didHabit: didHabit ?? false, howItWent, reason })
     setStep(6)
   }
@@ -140,8 +142,10 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
       setReply(result)
       if (result.source === "ai" && !result.needsSupport) onReply(result.text)
       // Support never waits for an animation.
-      if (result.needsSupport) setStep(6)
-      else revealTimer.current = window.setTimeout(() => setStep(4), Math.max(0, MIN_ABSORB_MS - (performance.now() - shownAt)))
+      if (result.needsSupport) {
+        silence()
+        setStep(6)
+      } else revealTimer.current = window.setTimeout(() => setStep(4), Math.max(0, MIN_ABSORB_MS - (performance.now() - shownAt)))
     })
   }
 
@@ -153,6 +157,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             <button
               type="button"
               aria-label="Back"
+              data-tap="back"
               onClick={goBack}
               className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
             >
@@ -196,7 +201,8 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
                 Did you do your habit today?
               </h2>
             </div>
-            <div className="flex w-full gap-3">
+            {/* each answer steps up a chord: C, E, G. A No starts on the same note as a Yes */}
+            <div className="flex w-full gap-3" data-step={2}>
               <button
                 type="button"
                 onClick={() => answerHabit(true)}
@@ -225,6 +231,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             value={howItWent}
             onChange={setHowItWent}
             nextLabel="Continue"
+            climb={4}
             onNext={continueToReason}
             direction={direction}
           />
@@ -238,6 +245,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             value={reason}
             onChange={setReason}
             nextLabel="Finish check-in"
+            climb={5}
             onNext={finish}
             direction={direction}
           />
@@ -296,12 +304,14 @@ interface QuestionProps {
   value: string
   onChange: (value: string) => void
   nextLabel: string
+  /** how high its button sounds, see `data-step` in taps.ts */
+  climb: number
   onNext: () => void
   direction: number
 }
 
 /** One written question. Asks for a short sentence, and says so kindly. */
-function Question({ title, placeholder, value, onChange, nextLabel, onNext, direction }: QuestionProps) {
+function Question({ title, placeholder, value, onChange, nextLabel, climb, onNext, direction }: QuestionProps) {
   const enough = isEnough(value)
   const hint = enough
     ? "That's plenty. Keep going if you want."
@@ -337,7 +347,7 @@ function Question({ title, placeholder, value, onChange, nextLabel, onNext, dire
           </p>
         </div>
       </div>
-      <Button size="cta" disabled={!enough} onClick={onNext}>
+      <Button size="cta" disabled={!enough} data-step={climb} onClick={onNext}>
         {nextLabel}
       </Button>
     </motion.div>

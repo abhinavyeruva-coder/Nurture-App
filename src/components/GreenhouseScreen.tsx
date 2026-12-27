@@ -30,6 +30,7 @@ export default function GreenhouseScreen({ plants, current, onBack, onLookBack }
         <button
           type="button"
           aria-label="Back"
+          data-tap="back"
           onClick={onBack}
           className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
         >
@@ -88,6 +89,7 @@ export default function GreenhouseScreen({ plants, current, onBack, onLookBack }
             </p>
             <button
               type="button"
+              data-tap="open"
               onClick={() => {
                 setOpen(false)
                 onLookBack(selected)

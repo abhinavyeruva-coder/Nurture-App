@@ -11,6 +11,9 @@ type Partial = [ratio: number, share: number, seconds: number]
 const MARIMBA: Partial[] = [[1, 1, 0.62], [3.93, 0.17, 0.15], [9.2, 0.045, 0.045]]
 const KALIMBA: Partial[] = [[1, 0.8, 1.7], [1.0035, 0.32, 1.4], [2, 0.2, 0.8], [5.42, 0.07, 0.16], [8.9, 0.02, 0.06]]
 const WOOD: Partial[] = [[1, 1, 0.11], [2.71, 0.2, 0.045], [5.2, 0.05, 0.02]]
+const FLICK: Partial[] = [[1, 0.8, 0.3], [2, 0.24, 0.16], [5.42, 0.12, 0.05]]
+// the upper tones are what a phone's speaker can play
+const PLUCK: Partial[] = [[1, 1, 0.2], [2, 0.42, 0.12], [3, 0.16, 0.07]]
 
 function strike(ctx: BaseAudioContext, out: AudioNode, at: number, note: number, loud: number, partials: Partial[], attack: number) {
   const pitch = hz(note)
@@ -33,6 +36,20 @@ export const kalimba = (ctx: BaseAudioContext, out: AudioNode, at: number, note:
 /** A knuckle on a wooden box. Short enough to sit under a tap. */
 export const wood = (ctx: BaseAudioContext, out: AudioNode, at: number, note: number, loud: number) =>
   strike(ctx, out, at, note, loud, WOOD, 0.003)
+
+/** A thumb piano's tine, barely touched. */
+export const flick = (ctx: BaseAudioContext, out: AudioNode, at: number, note: number, loud: number) =>
+  strike(ctx, out, at, note, loud, FLICK, 0.003)
+
+/** A string stopped with the palm: soft, and gone at once. */
+export const pluck = (ctx: BaseAudioContext, out: AudioNode, at: number, note: number, loud: number) =>
+  strike(ctx, out, at, note, loud, PLUCK, 0.007)
+
+/** A finger round the rim of a glass. It swells instead of being struck. */
+export function glass(ctx: BaseAudioContext, out: AudioNode, at: number, note: number, loud: number, seconds: number) {
+  tone(ctx, out, at, hz(note), loud, seconds * 0.28, seconds)
+  tone(ctx, out, at, hz(note) * 2.003, loud * 0.22, seconds * 0.2, seconds * 0.7)
+}
 
 /** An electric piano: one tone bends another, brightly at first and then hardly at all. */
 export function rhodes(ctx: BaseAudioContext, out: AudioNode, at: number, note: number, loud: number, seconds = 4.5) {
@@ -122,10 +139,10 @@ export function thud(ctx: BaseAudioContext, out: AudioNode, at: number, loud: nu
   air(ctx, out, at, { loud: loud * 0.5, attack: 0.008, seconds: 0.16, from: 620, to: 340 })
 }
 
-/** Leaves brushing past each other. */
-export function leaves(ctx: BaseAudioContext, out: AudioNode, at: number, loud: number, count = 8) {
+/** Leaves brushing past each other. Small crisp leaves sound higher. */
+export function leaves(ctx: BaseAudioContext, out: AudioNode, at: number, loud: number, count = 8, crisp = 1) {
   for (let i = 0; i < count; i++) {
-    const pitch = 900 + Math.random() * 1700
+    const pitch = (900 + Math.random() * 1700) * crisp
     const start = at + i * 0.038 + Math.random() * 0.03
     air(ctx, out, start, { loud: loud * (1 - i / (count * 1.4)), attack: 0.02, seconds: 0.08 + Math.random() * 0.07, from: pitch, to: pitch * 1.1 })
   }
@@ -142,6 +159,51 @@ export function air(ctx: BaseAudioContext, out: AudioNode, at: number, { loud, a
   band.frequency.exponentialRampToValueAtTime(to, at + seconds * 0.7)
   source.connect(band).connect(swell(ctx, out, at, loud, attack, seconds))
   source.start(at, Math.random() * 0.5, seconds + 0.05)
+}
+
+/** Wind going round and round for as long as it's needed. Returns what stops it. */
+export function breeze(ctx: BaseAudioContext, out: AudioNode, loud: number): () => void {
+  const band = ctx.createBiquadFilter()
+  band.type = "bandpass"
+  band.Q.value = 0.8
+  band.frequency.value = 900
+  const pan = ctx.createStereoPanner()
+  const gust = ctx.createGain()
+  gust.gain.value = loud
+  band.connect(gust).connect(pan).connect(out)
+  const sources: (OscillatorNode | AudioBufferSourceNode)[] = []
+  // two copies at different speeds, so the loop never lines up with itself
+  for (const speed of [1, 0.83]) {
+    const source = ctx.createBufferSource()
+    source.buffer = hiss(ctx)
+    source.loop = true
+    source.playbackRate.value = speed
+    source.connect(band)
+    sources.push(source)
+  }
+  // side to side, higher and lower, stronger and weaker, each at its own pace
+  for (const [param, speed, reach] of [[pan.pan, 0.42, 0.55], [band.frequency, 0.31, 380], [gust.gain, 0.53, loud * 0.35]] as [AudioParam, number, number][]) {
+    const turn = ctx.createOscillator()
+    turn.frequency.value = speed
+    const depth = ctx.createGain()
+    depth.gain.value = reach
+    turn.connect(depth).connect(param)
+    sources.push(turn)
+  }
+  sources.forEach((source) => source.start())
+  return () => sources.forEach((source) => source.stop())
+}
+
+/** Everything through it comes out a little louder or softer, and duller or brighter. */
+export function shade(ctx: BaseAudioContext, out: AudioNode, force: number, bright: number): AudioNode {
+  const tint = ctx.createBiquadFilter()
+  tint.type = "lowpass"
+  tint.Q.value = 0.4
+  tint.frequency.value = bright
+  const level = ctx.createGain()
+  level.gain.value = force
+  tint.connect(level).connect(out)
+  return tint
 }
 
 /** Sends a sound from one ear to the other. `way` is 1 going forward and -1 going back. */

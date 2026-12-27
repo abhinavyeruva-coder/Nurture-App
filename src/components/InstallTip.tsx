@@ -25,6 +25,7 @@ export function InstallTip() {
           <button
             type="button"
             aria-label="Dismiss tip"
+            data-tap="back"
             onClick={() => {
               dismissInstallTip()
               setShow(false)

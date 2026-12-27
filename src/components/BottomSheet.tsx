@@ -4,6 +4,7 @@ import { ArrowLeft, X } from "lucide-react"
 import { Dialog } from "radix-ui"
 import { Button } from "@/components/ui/button"
 import { useSheetContainer } from "@/lib/frame"
+import { playSound } from "@/lib/sound"
 
 /** How far (px) or how fast (px/s) a downward swipe has to go to close the sheet. */
 const CLOSE_DISTANCE = 110
@@ -77,13 +78,16 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
 
   const endDrag = (_: unknown, { offset, velocity }: PanInfo) => {
     if (offset.y > CLOSE_DISTANCE || velocity.y > CLOSE_SPEED) {
+      playSound("back")
       setFlick(Math.max(velocity.y, 0))
       onOpenChange(false)
     } else {
       animate(pulled, 0, { type: "spring", stiffness: 400, damping: 40 })
     }
   }
+  // However it's closed, it sounds the same.
   const change = (next: boolean) => {
+    if (!next) playSound("back")
     setFlick(0)
     onOpenChange(next)
   }
@@ -140,6 +144,7 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                         <button
                           type="button"
                           aria-label="Back"
+                        data-tap="back"
                           onClick={onBack}
                           className="press -my-2 -ml-3 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-well"
                         >
@@ -152,6 +157,7 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                     {footer && (
                       <Dialog.Close
                         aria-label={closeLabel}
+                        data-tap="none"
                         className="press -my-2 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-well"
                       >
                         <X className="size-5" />
@@ -179,7 +185,7 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                 >
                   {footer ?? (
                     <Dialog.Close asChild>
-                      <Button size="cta">{closeLabel}</Button>
+                      <Button size="cta" data-tap="none">{closeLabel}</Button>
                     </Dialog.Close>
                   )}
                 </div>

@@ -15,7 +15,7 @@ export function SoundButton({ className }: { className: string }) {
       data-tap="none"
       onClick={() => {
         setSoundOn(!on)
-        if (!on) playSound("tap", { step: 2 })
+        if (!on) playSound("flick")
       }}
       className={"press flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary " + className}
     >

@@ -10,7 +10,7 @@ import type { Growth } from "@/lib/growth"
 import { EASE } from "@/lib/motion"
 import type { PlantType } from "@/lib/profile"
 import type { ReflectResult } from "@/lib/reflect"
-import { buzz, playSound } from "@/lib/sound"
+import { buzz, playSound, startThinking, stopThinking } from "@/lib/sound"
 
 /** absorb: waiting on the AI · reply: reading it · done: the plant's answer */
 export type RitualPhase = "absorb" | "reply" | "done"
@@ -54,6 +54,15 @@ export function ReflectionRitual({ phase, plantType, didHabit, before, growth, w
     return () => clearTimeout(t)
   }, [done, didHabit, reduce])
   const newPlant = growth.stage !== before.stage || wokeUp
+
+  // A breeze for as long as the leaves circle, settling into a chord as the reply opens.
+  useEffect(() => {
+    if (phase === "absorb") {
+      startThinking()
+      return () => stopThinking()
+    }
+    if (phase === "reply") playSound("reveal")
+  }, [phase])
 
   // Heard as they're seen: each drop as it lands, then the chime as the new plant comes up.
   useEffect(() => {

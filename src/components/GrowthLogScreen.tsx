@@ -108,6 +108,7 @@ export function GrowthLogScreen({ goalName, when, why, entries, plant, growth, j
         <button
           type="button"
           aria-label="Back"
+          data-tap="back"
           onClick={onBack}
           className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-secondary"
         >
@@ -124,6 +125,8 @@ export function GrowthLogScreen({ goalName, when, why, entries, plant, growth, j
         <button
           type="button"
           aria-label="Previous month"
+          data-tap="flick"
+          data-step={3}
           onClick={() => changeMonth(-1)}
           className="press flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-secondary"
         >
@@ -137,6 +140,8 @@ export function GrowthLogScreen({ goalName, when, why, entries, plant, growth, j
         <button
           type="button"
           aria-label="Next month"
+          data-tap="flick"
+          data-step={5}
           onClick={() => changeMonth(1)}
           className="press flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-secondary"
         >
@@ -188,6 +193,7 @@ export function GrowthLogScreen({ goalName, when, why, entries, plant, growth, j
               <button
                 key={key}
                 type="button"
+                data-tap="flick"
                 onClick={() => setSelectedKey(key)}
                 aria-label={`${formatLongDate(key)}, ${rec.didHabit ? "showed up" : "reflected"}`}
                 className="press relative aspect-square rounded-xl"

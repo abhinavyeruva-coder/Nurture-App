@@ -1,9 +1,11 @@
 import { buzz, playSound, wakeSound } from "@/lib/sound"
 
 /**
- * What every tap sounds like, decided in one place. Buttons tick. Put
- * `data-tap` on one, or on anything around it, to change that:
- *  - "pill" for choices with a gliding highlight
+ * What every tap sounds like, decided in one place. Buttons get a warm wooden
+ * tap. Put `data-tap` on one, or on anything around it, to change that:
+ *  - "back" for going back, cancelling and dismissing (sheets do this themselves)
+ *  - "flick" for chips and arrows. Switches get it without asking
+ *  - "open" for the Growth Log and the greenhouse
  *  - "none" when it makes its own sound, or should stay silent (crisis support)
  * `data-step` moves the note up, so going through a few steps climbs a scale.
  *
@@ -23,11 +25,24 @@ export function listenForTaps(): void {
       const step = climb === undefined ? undefined : Number(climb)
       const kind = control.closest<HTMLElement>("[data-tap]")?.dataset.tap
       if (kind === "none") return
-      if (kind === "pill") {
+      if (control instanceof HTMLLabelElement) {
+        // a label that only points at a text box isn't a button
+        const toggle = control.querySelector<HTMLInputElement>("[role=switch]")
+        if (!toggle) return
+        playSound("flick", { step: toggle.checked ? 3 : 5 })
+        buzz(5)
+        return
+      }
+      if (kind === "flick") {
         // already picked, so nothing moves
         if (control.getAttribute("aria-pressed") === "true") return
-        playSound("pill", { step })
-        buzz(8)
+        playSound("flick", { step })
+        buzz(5)
+        return
+      }
+      if (kind === "back" || kind === "open") {
+        playSound(kind, { step })
+        buzz(5)
         return
       }
       playSound("tap", { step })
