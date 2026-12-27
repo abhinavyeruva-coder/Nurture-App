@@ -8,6 +8,8 @@ import { InstallTip } from "@/components/InstallTip"
 import { Glide } from "@/components/Glide"
 import { GroundShadow, PlantArt, PlantDefs, PremiumPot, SeedStage, SunBloom } from "@/components/PlantArt"
 import { PlantVisual } from "@/components/PlantVisual"
+import { StepDots } from "@/components/StepDots"
+import { LAST_CARD, Walkthrough } from "@/components/Walkthrough"
 import { WhenPicker } from "@/components/WhenPicker"
 import { PrivacySheet } from "@/components/PrivacySheet"
 import { SupportScreen } from "@/components/SupportScreen"
@@ -33,6 +35,7 @@ interface OnboardingFlowProps {
 }
 
 // Steps 0..6 → screens 1..7. The progress dots only count screens 2–6 (steps 1–5).
+// The walkthrough sits between screens 1 and 2 and has dots of its own.
 const LAST_STEP = 6
 const screenRoot =
   "flex min-h-app w-full flex-col px-5 pb-10 keyboard:pb-3 pt-[max(env(safe-area-inset-top),28px)]"
@@ -51,6 +54,8 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
   const known = replant?.kind === "again" ? replant.profile : undefined
   const firstStep = !replant ? 0 : known ? 5 : 2
   const [step, setStep] = useState(firstStep)
+  // The walkthrough card to open on, or null to go straight between Welcome and Name.
+  const [tour, setTour] = useState<number | null>(null)
   const [name, setName] = useState(replant?.profile.name ?? "")
   const [habit, setHabit] = useState(known?.habit ?? "")
   const [why, setWhy] = useState(known?.whyItMatters ?? "")
@@ -74,6 +79,16 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
     }
     setDirection(-1)
     setStep((s) => Math.max(0, s - 1))
+  }
+
+  const startTour = () => {
+    setDirection(1)
+    setTour(0)
+  }
+  /** Going back from the name step returns to the last card, unless they skipped. */
+  const leaveTour = (skipped: boolean) => {
+    setTour(skipped ? null : LAST_CARD)
+    next()
   }
 
   // People can tell us something serious here too, so check before moving on.
@@ -126,16 +141,8 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
             <ArrowLeft className="h-5 w-5" />
           </button>
           {showDots && (
-            <div className="flex flex-1 items-center justify-center gap-1.5">
-              {[1, 2, 3, 4, 5].filter((d) => d >= firstStep).map((d) => (
-                <span
-                  key={d}
-                  className={
-                    "h-1.5 rounded-full transition-[width,background-color] duration-500 ease-out " +
-                    (d === step ? "w-5 bg-primary" : d < step ? "w-1.5 bg-primary" : "w-1.5 bg-primary/15")
-                  }
-                />
-              ))}
+            <div className="flex-1">
+              <StepDots count={6 - Math.max(firstStep, 1)} current={step - Math.max(firstStep, 1)} />
             </div>
           )}
           {/* right spacer to keep dots centered */}
@@ -145,7 +152,7 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
 
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         {/* Screen 1 — Welcome */}
-        {step === 0 && (
+        {step === 0 && tour === null && (
           <motion.div
             key="welcome"
             {...glide}
@@ -160,11 +167,26 @@ export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlo
               <p className="mt-3 text-base text-muted-foreground">Let's plant your first seed.</p>
             </div>
             <InstallTip />
-            <Button size="cta" onClick={next}>
+            <Button size="cta" onClick={startTour}>
               Get started
             </Button>
-            <PeekLink onStart={next} />
+            <PeekLink onStart={startTour} />
             <PrivacyLink backup={{ profile: null, onRestore }}>Your data and backups</PrivacyLink>
+          </motion.div>
+        )}
+
+        {/* How it works, in three cards */}
+        {step === 0 && tour !== null && (
+          <motion.div key="tour" {...glide} className="flex flex-1 flex-col">
+            <Walkthrough
+              startAt={tour}
+              onBack={() => {
+                setDirection(-1)
+                setTour(null)
+              }}
+              onSkip={() => leaveTour(true)}
+              onDone={() => leaveTour(false)}
+            />
           </motion.div>
         )}
 
