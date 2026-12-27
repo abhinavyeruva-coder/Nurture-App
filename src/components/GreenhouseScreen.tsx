@@ -1,13 +1,16 @@
 import { useState } from "react"
 import { ArrowLeft, ChevronRight } from "lucide-react"
 import { BottomSheet } from "@/components/BottomSheet"
+import { EmptyShelf } from "@/components/EmptyShelf"
 import { PlantArt } from "@/components/PlantArt"
 import { fromDateKey } from "@/lib/checkins"
-import type { HarvestedPlant } from "@/lib/profile"
+import type { HarvestedPlant, PlantType } from "@/lib/profile"
 import { detectCrisis } from "@/lib/safety"
 
 interface GreenhouseScreenProps {
   plants: HarvestedPlant[]
+  /** the plant growing now, whose shape waits on the shelf until the first one moves in */
+  current: { plant: PlantType; ready: boolean }
   onBack: () => void
   /** opens the plant's own calendar and reflections */
   onLookBack: (plant: HarvestedPlant) => void
@@ -16,7 +19,7 @@ interface GreenhouseScreenProps {
 const formatDate = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
 
 /** Every plant they've finished, newest first, standing on shelves. */
-export default function GreenhouseScreen({ plants, onBack, onLookBack }: GreenhouseScreenProps) {
+export default function GreenhouseScreen({ plants, current, onBack, onLookBack }: GreenhouseScreenProps) {
   const [selected, setSelected] = useState<HarvestedPlant | null>(null)
   const [open, setOpen] = useState(false)
   const newestFirst = [...plants].reverse()
@@ -35,12 +38,14 @@ export default function GreenhouseScreen({ plants, onBack, onLookBack }: Greenho
         <div>
           <h1 className="heading text-[1.75rem] leading-tight text-foreground">Greenhouse</h1>
           <p className="eyebrow mt-0.5 tabular-nums">
-            {plants.length} plant{plants.length === 1 ? "" : "s"} grown
+            {plants.length === 0 ? "Room for your first" : `${plants.length} plant${plants.length === 1 ? "" : "s"} grown`}
           </p>
         </div>
       </header>
 
-      <ul className="mt-8 grid grid-cols-2 gap-y-9">
+      {plants.length === 0 && <EmptyShelf {...current} />}
+
+      <ul className="mt-8 grid grid-cols-2 gap-y-9 empty:hidden">
         {newestFirst.map((p, i) => (
           <li key={`${p.plantedAt}-${i}`} className="arrive group last:odd:col-span-2" style={{ animationDelay: `${60 + 46 * Math.min(i, 5)}ms` }}>
             <button

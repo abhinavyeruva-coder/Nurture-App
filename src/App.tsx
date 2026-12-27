@@ -7,7 +7,7 @@ import { GrowthLogScreen } from "@/components/GrowthLogScreen"
 import { OnboardingFlow } from "@/components/OnboardingFlow"
 import { SupportScreen } from "@/components/SupportScreen"
 import type { CheckInRecord } from "@/lib/checkins"
-import { harvestAndReplant } from "@/lib/greenhouse"
+import { canHarvest, harvestAndReplant } from "@/lib/greenhouse"
 import { growthOn } from "@/lib/growth"
 import { screenMotion } from "@/lib/motion"
 import { loadProfile, saveProfile, type HarvestedPlant, type ProfileDetails, type UserProfile } from "@/lib/profile"
@@ -129,7 +129,6 @@ function App() {
                 setScreen("checkin")
               }}
               onViewLog={() => setScreen("log")}
-              greenhouseCount={profile.greenhouse.length}
               onViewGreenhouse={() => setScreen("greenhouse")}
               onHarvest={() => setScreen("harvest")}
               settings={{ profile, onRestore: restore, onSaveDetails: saveDetails }}
@@ -164,6 +163,7 @@ function App() {
             <Suspense fallback={<div className="min-h-app" />}>
               <GreenhouseScreen
                 plants={profile.greenhouse}
+                current={{ plant: profile.plant, ready: canHarvest(growth) }}
                 onBack={() => setScreen("home")}
                 onLookBack={(plant) => {
                   setArchived(plant)

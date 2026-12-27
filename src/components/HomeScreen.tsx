@@ -1,8 +1,9 @@
 import { Suspense, lazy, useEffect, useState } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Settings, Share, Warehouse, type LucideIcon } from "lucide-react"
+import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Settings, Share, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { GreenhouseIcon } from "@/components/GreenhouseIcon"
 import { PlantVisual } from "@/components/PlantVisual"
 import type { SettingsProps } from "@/components/SettingsSheet"
 import { ShareButton } from "@/components/ShareButton"
@@ -23,8 +24,6 @@ export interface HomeScreenProps {
   checkedInToday: boolean
   onCheckIn: () => void
   onViewLog: () => void
-  /** how many plants are in the greenhouse; its link only shows once there is one */
-  greenhouseCount: number
   onViewGreenhouse: () => void
   onHarvest: () => void
   settings: SettingsProps
@@ -72,7 +71,6 @@ export function HomeScreen({
   checkedInToday,
   onCheckIn,
   onViewLog,
-  greenhouseCount,
   onViewGreenhouse,
   onHarvest,
   settings,
@@ -123,6 +121,9 @@ export function HomeScreen({
                 <Share className="size-[1.125rem]" />
               </ShareButton>
             )}
+            <button type="button" aria-label="Greenhouse" onClick={onViewGreenhouse} className={HEADER_BUTTON}>
+              <GreenhouseIcon className="size-[1.1875rem]" />
+            </button>
             <SettingsButton {...settings} />
           </div>
         </motion.header>
@@ -159,7 +160,7 @@ export function HomeScreen({
                 onClick={onHarvest}
                 className="press mt-3 flex min-h-11 items-center gap-2 rounded-full bg-card px-5 text-sm font-semibold text-primary shadow-raised"
               >
-                <Warehouse className="size-4" aria-hidden />
+                <GreenhouseIcon className="size-4" />
                 Move to your greenhouse
               </button>
             </>
@@ -182,10 +183,14 @@ export function HomeScreen({
             <Stat icon={Droplet} color="text-sprout" label="Reflections" value={reflections} />
             <Stat icon={Leaf} color="text-primary" label="Longest" value={longestStreak} unit="day" />
           </dl>
-          <nav className="flex divide-x divide-hairline border-t border-hairline">
-            <NavLink onClick={onViewLog}>{greenhouseCount > 0 ? "Growth log" : "View growth log"}</NavLink>
-            {greenhouseCount > 0 && <NavLink onClick={onViewGreenhouse}>Greenhouse</NavLink>}
-          </nav>
+          <button
+            type="button"
+            onClick={onViewLog}
+            className="press flex min-h-12 w-full items-center justify-between rounded-b-3xl border-t border-hairline px-5 text-sm font-medium text-foreground hover:bg-well/60"
+          >
+            View growth log
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+          </button>
         </motion.section>
 
         {/* stays on screen when a short phone (or Safari's toolbars) makes Home scroll */}
@@ -235,19 +240,6 @@ function SettingsButton(props: SettingsProps) {
         </Suspense>
       )}
     </>
-  )
-}
-
-function NavLink({ onClick, children }: { onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="press flex min-h-12 flex-1 items-center justify-between px-5 text-sm font-medium text-foreground first:rounded-bl-3xl last:rounded-br-3xl hover:bg-well/60"
-    >
-      {children}
-      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-    </button>
   )
 }
 
