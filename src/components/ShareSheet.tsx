@@ -16,10 +16,12 @@ export interface SharePlantProps {
   plantType: PlantType
   growth: Growth
   habit: string
+  /** set when it opens from a check-in that reached one */
+  milestone?: "stage" | "days"
 }
 
 /** Previews the story card as the exact image that gets shared. Loaded on demand. */
-export default function ShareSheet({ plantType, growth, habit, open, onOpenChange }: SharePlantProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+export default function ShareSheet({ plantType, growth, habit, milestone, open, onOpenChange }: SharePlantProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   // Some habits are private, and some words should never end up on a picture.
   const shareable = !detectCrisis(habit)
   const [showHabit, setShowHabit] = useState(shareable)
@@ -28,7 +30,7 @@ export default function ShareSheet({ plantType, growth, habit, open, onOpenChang
   const [painted, setPainted] = useState(false)
   const [status, setStatus] = useState("")
   const art = useRef<HTMLDivElement>(null)
-  const text = useMemo(() => cardText(growth, showHabit ? habit : null), [growth, habit, showHabit])
+  const text = useMemo(() => cardText(growth, showHabit ? habit : null, milestone === "days"), [growth, habit, showHabit, milestone])
 
   // Drawn ahead of the tap: iPhones only open the share sheet straight from one.
   useEffect(() => {
@@ -71,7 +73,7 @@ export default function ShareSheet({ plantType, growth, habit, open, onOpenChang
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Share your plant"
+      title={milestone ? "Share this milestone" : "Share your plant"}
       closeLabel="Close"
       footer={
         <div className="flex gap-2.5">

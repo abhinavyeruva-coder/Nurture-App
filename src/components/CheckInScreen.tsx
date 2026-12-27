@@ -11,7 +11,7 @@ import type { Growth } from "@/lib/growth"
 import { stepMotion } from "@/lib/motion"
 import type { PlantType } from "@/lib/profile"
 import { isEnough, type ReflectResult } from "@/lib/reflect"
-import { STAGE_ARRIVAL } from "@/lib/stages"
+import { DAY_ARRIVAL, STAGE_ARRIVAL, milestoneReached } from "@/lib/stages"
 
 export interface CheckInAnswers {
   didHabit: boolean
@@ -88,6 +88,14 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
 
   const wokeUp = before.dormant && !growth.dormant
   const newStage = growth.stage !== before.stage
+  const milestone = milestoneReached(before, growth)
+  const title = wokeUp
+    ? "Your plant is awake again."
+    : newStage
+      ? STAGE_ARRIVAL[growth.stage]
+      : milestone === "days"
+        ? DAY_ARRIVAL[growth.growthDays]
+        : copy.confirmTitle
 
   const goBack = () => {
     if (step === 0) {
@@ -251,7 +259,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             growth={growth}
             wokeUp={wokeUp}
             reply={reply}
-            title={wokeUp ? "Your plant is awake again." : newStage ? STAGE_ARRIVAL[growth.stage] : copy.confirmTitle}
+            title={title}
             subtitle={
               wokeUp
                 ? "Two days in a row did it. See you tomorrow."
@@ -260,16 +268,16 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
                   : copy.confirmSub
             }
             extra={
-              newStage &&
-              !growth.dormant && (
+              milestone && (
                 <ShareButton
                   plantType={plantType}
                   growth={growth}
                   habit={goalName}
-                  className="press mt-1 flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-primary"
+                  milestone={milestone}
+                  className="press mt-3 flex h-12 items-center gap-2.5 rounded-full bg-card px-6 text-[0.9375rem] font-semibold text-primary shadow-raised"
                 >
                   <Share className="size-4" aria-hidden />
-                  Share your plant
+                  Share this milestone
                 </ShareButton>
               )
             }

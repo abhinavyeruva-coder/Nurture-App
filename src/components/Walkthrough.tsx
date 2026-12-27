@@ -71,7 +71,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex h-11 items-center">
+      <div className="relative z-10 flex h-11 items-center">
         <div className="flex flex-1">
           <button
             type="button"
@@ -91,6 +91,7 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
       </div>
       <p className="sr-only" role="status">{`${index + 1} of ${CARDS.length}: ${CARDS[index].title}`}</p>
 
+      {/* runs up behind the header, so the light behind a plant fades out instead of being cut off */}
       <div
         ref={track}
         onScroll={follow}
@@ -98,10 +99,10 @@ export function Walkthrough({ startAt, onBack, onSkip, onDone }: WalkthroughProp
         role="group"
         aria-label="How Nurture works"
         tabIndex={0}
-        className="-mx-5 flex flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="-mx-5 -mt-18 flex flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         {CARDS.map(({ title, copy, Visual }, i) => (
-          <section key={title} className="flex w-full shrink-0 snap-center snap-always flex-col items-center justify-center px-5 text-center">
+          <section key={title} className="flex w-full shrink-0 snap-center snap-always flex-col items-center justify-center px-5 pt-18 text-center">
             {/* the same height on every card, so the words don't move between them */}
             <div className="flex h-[clamp(15rem,calc(var(--app-height,100dvh)*0.44),24rem)] w-full flex-col items-center justify-end">
               <Visual play={i <= seen} reduce={reduce} />

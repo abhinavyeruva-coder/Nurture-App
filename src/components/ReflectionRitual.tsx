@@ -27,7 +27,7 @@ interface ReflectionRitualProps {
   reply: ReflectResult | null
   title: string
   subtitle: string
-  /** a quiet extra under the confirmation, e.g. sharing a new stage */
+  /** something under the confirmation, e.g. sharing a milestone. Arrives once the plant has changed */
   extra?: ReactNode
   onContinue: () => void
   onExit: () => void
@@ -140,7 +140,16 @@ export function ReflectionRitual({ phase, plantType, didHabit, before, growth, w
             >
               <h2 className="heading max-w-xs text-[1.75rem] leading-tight text-foreground">{title}</h2>
               <p className="max-w-[17rem] text-base text-balance text-muted-foreground">{subtitle}</p>
-              {extra}
+              {extra && (
+                <motion.div
+                  initial={false}
+                  animate={changed ? { opacity: 1, transform: "translateY(0px)" } : { opacity: 0, transform: reduce ? "translateY(0px)" : "translateY(8px)" }}
+                  transition={{ duration: 0.5, delay: reduce ? 0 : 0.45, ease: EASE }}
+                  inert={!changed}
+                >
+                  {extra}
+                </motion.div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

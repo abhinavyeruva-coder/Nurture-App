@@ -5,13 +5,14 @@ import { cardText, wrapLines } from "../src/lib/storyCard.ts"
 const width = (s: string) => s.length
 
 test("the card says what the plant is, and leaves the habit out when asked", () => {
-  const growth = { stage: "sapling" as const, streak: 9, reflections: 1 }
+  const growth = { stage: "sapling" as const, streak: 9, reflections: 1, growthDays: 11 }
   assert.deepEqual(cardText(growth, " Read "), {
     stage: "Sapling",
     habit: "Read",
     stats: [{ value: "9", label: "day streak" }, { value: "1", label: "reflection" }],
   })
   assert.equal(cardText(growth, null).habit, null)
+  assert.deepEqual(cardText(growth, null, true).stats[0], { value: "11", label: "days shown up" })
   assert.equal(cardText(growth, "   ").habit, null)
 })
 

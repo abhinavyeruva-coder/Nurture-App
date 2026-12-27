@@ -18,13 +18,14 @@ export interface CardText {
   stats: { value: string; label: string }[]
 }
 
-export function cardText(growth: Pick<Growth, "stage" | "streak" | "reflections">, habit: string | null): CardText {
-  const { stage, streak, reflections } = growth
+/** `countDays` puts every day they've shown up on it instead of the streak, for a card about reaching Day 7, 14 or 30. */
+export function cardText(growth: Pick<Growth, "stage" | "streak" | "reflections" | "growthDays">, habit: string | null, countDays = false): CardText {
+  const { stage, streak, reflections, growthDays } = growth
   return {
     stage: STAGE_META[stage].label,
     habit: habit?.trim() || null,
     stats: [
-      { value: String(streak), label: "day streak" },
+      countDays ? { value: String(growthDays), label: "days shown up" } : { value: String(streak), label: "day streak" },
       { value: String(reflections), label: reflections === 1 ? "reflection" : "reflections" },
     ],
   }
@@ -65,11 +66,15 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-/** An on-page SVG as an image, sized up so it stays sharp. */
-function svgImage(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
+/** The plant is drawn on 64x66, but the shadow under its pot runs just past that. */
+const ART = { width: 860, height: 914, viewBox: "0 0 64 68" }
+
+/** The plant on the page as an image, sized up so it stays sharp. */
+function plantImage(svg: SVGSVGElement): Promise<HTMLImageElement> {
   const copy = svg.cloneNode(true) as SVGSVGElement
-  copy.setAttribute("width", String(width))
-  copy.setAttribute("height", String(height))
+  copy.setAttribute("width", String(ART.width))
+  copy.setAttribute("height", String(ART.height))
+  copy.setAttribute("viewBox", ART.viewBox)
   copy.setAttribute("xmlns", "http://www.w3.org/2000/svg")
   copy.removeAttribute("class")
   return loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`)
@@ -90,7 +95,7 @@ export async function drawStoryCard(plant: SVGSVGElement, grainUrl: string, text
   const serif = (size: number, style = "") => `${style} 420 ${size}px "Fraunces Variable", Georgia, serif`.trim()
   const sans = (size: number, weight = 500) => `${weight} ${size}px "Manrope Variable", sans-serif`
   const [art, grain] = await Promise.all([
-    svgImage(plant, 860, 887),
+    plantImage(plant),
     loadImage(grainUrl).catch(() => null),
     ...[serif(100), serif(50, "italic"), sans(30, 600)].map((f) => document.fonts.load(f).catch(() => [])),
   ])
@@ -112,7 +117,7 @@ export async function drawStoryCard(plant: SVGSVGElement, grainUrl: string, text
     ctx.fillRect(0, 0, W, H)
   }
 
-  ctx.drawImage(art, (W - 860) / 2, 215, 860, 887)
+  ctx.drawImage(art, (W - ART.width) / 2, 215, ART.width, ART.height)
 
   ctx.textAlign = "center"
   ctx.textBaseline = "alphabetic"
