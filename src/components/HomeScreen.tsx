@@ -1,13 +1,15 @@
 import { useEffect } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, ShieldCheck, type LucideIcon } from "lucide-react"
+import { Check, ChevronRight, Droplet, Flame, Leaf, Moon, Share, ShieldCheck, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import type { BackupProps } from "@/components/BackupPanel"
 import { PlantVisual } from "@/components/PlantVisual"
 import { PrivacySheet } from "@/components/PrivacySheet"
-import { REVIVE_DAYS, type Growth, type GrowthStage } from "@/lib/growth"
+import { ShareButton } from "@/components/ShareButton"
+import { REVIVE_DAYS, type Growth } from "@/lib/growth"
 import type { PlantType } from "@/lib/profile"
+import { STAGE_META } from "@/lib/stages"
 
 export interface HomeScreenProps {
   userName?: string
@@ -26,14 +28,7 @@ export interface HomeScreenProps {
   onIntroComplete?: () => void
 }
 
-/** Each stage's display name, the growth day it begins, and where the next starts. */
-const STAGE_META: Record<GrowthStage, { label: string; start: number; next?: { label: string; at: number } }> = {
-  seed: { label: "Seed", start: 1, next: { label: "Sprout", at: 4 } },
-  sprout: { label: "Sprout", start: 4, next: { label: "Sapling", at: 8 } },
-  sapling: { label: "Sapling", start: 8, next: { label: "Budding", at: 15 } },
-  budding: { label: "Budding", start: 15, next: { label: "Flowering", at: 31 } },
-  flowering: { label: "Flowering", start: 31 },
-}
+const HEADER_BUTTON = "press flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-primary shadow-raised"
 
 const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`
 
@@ -112,15 +107,23 @@ export function HomeScreen({
             <p className="eyebrow">Welcome back</p>
             <h1 className="heading truncate text-[1.75rem] leading-tight text-foreground">{userName}</h1>
           </div>
+          <div className="flex shrink-0 gap-2">
+          {/* not on day one, when there's nothing to show yet, or while it's resting */}
+          {growth.growthDays > 0 && !growth.dormant && (
+            <ShareButton plantType={plantType} growth={growth} habit={goalName} label="Share your plant" className={HEADER_BUTTON}>
+              <Share className="size-[1.125rem]" />
+            </ShareButton>
+          )}
           <PrivacySheet backup={backup}>
             <button
               type="button"
               aria-label="Privacy, data and backup"
-              className="press flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-primary shadow-raised"
+              className={HEADER_BUTTON}
             >
               <ShieldCheck className="size-5" />
             </button>
           </PrivacySheet>
+          </div>
         </motion.header>
 
         {notice && (

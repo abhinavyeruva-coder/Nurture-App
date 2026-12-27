@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { MAX_BACKUP_BYTES, createBackup, readBackup } from "@/lib/backup"
 import { toDateKey } from "@/lib/checkins"
+import { canShareFile, downloadFile, shareFile } from "@/lib/files"
 import type { UserProfile } from "@/lib/profile"
 
 export interface BackupProps {
@@ -13,27 +14,6 @@ export interface BackupProps {
 }
 
 const NOT_A_BACKUP = "That doesn't look like a Nurture backup. Nothing was changed."
-
-/** Hands the file to the phone's share sheet, or downloads it where there isn't one. */
-async function saveFile(text: string): Promise<"saved" | "cancelled"> {
-  const file = new File([text], `nurture-backup-${toDateKey(new Date())}.json`, { type: "application/json" })
-  // Downloads are unreliable inside an installed iPhone app; its share sheet isn't.
-  if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] })
-      return "saved"
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return "cancelled"
-    }
-  }
-  const url = URL.createObjectURL(file)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = file.name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return "saved"
-}
 
 /** Save a copy of the plant, or bring one back. Everything here stays on the device. */
 export function BackupPanel({ profile, onRestore }: BackupProps) {
@@ -46,8 +26,11 @@ export function BackupPanel({ profile, onRestore }: BackupProps) {
 
   const save = async () => {
     if (!profile) return
-    const result = await saveFile(createBackup(profile))
-    setStatus(result === "saved" ? "Done. Keep that file somewhere private." : "")
+    const file = new File([createBackup(profile)], `nurture-backup-${toDateKey(new Date())}.json`, { type: "application/json" })
+    // Downloads are unreliable inside an installed iPhone app; its share sheet isn't.
+    const shared = canShareFile(file) && (await shareFile(file))
+    if (!shared) downloadFile(file)
+    setStatus(shared === "cancelled" ? "" : "Done. Keep that file somewhere private.")
   }
 
   const copy = async () => {

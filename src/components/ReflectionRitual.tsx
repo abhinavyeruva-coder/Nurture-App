@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { AiLabel } from "@/components/AiLabel"
 import { PlantVisual } from "@/components/PlantVisual"
@@ -22,6 +23,8 @@ interface ReflectionRitualProps {
   reply: ReflectResult | null
   title: string
   subtitle: string
+  /** a quiet extra under the confirmation, e.g. sharing a new stage */
+  extra?: ReactNode
   onContinue: () => void
   onExit: () => void
 }
@@ -34,7 +37,7 @@ const PLANT_SPRING = { type: "spring", stiffness: 70, damping: 17 } as const
  * on screen throughout: it takes in their words, rises to make room for the
  * reply, then settles back to show what changed.
  */
-export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, phrases, reply, title, subtitle, onContinue, onExit }: ReflectionRitualProps) {
+export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, phrases, reply, title, subtitle, extra, onContinue, onExit }: ReflectionRitualProps) {
   const reduce = useReducedMotion() ?? false
   const done = phase === "done"
 
@@ -90,6 +93,7 @@ export function ReflectionRitual({ phase, plantType, before, growth, wokeUp, phr
             >
               <h2 className="heading max-w-xs text-[1.75rem] leading-tight text-foreground">{title}</h2>
               <p className="max-w-[17rem] text-base text-balance text-muted-foreground">{subtitle}</p>
+              {extra}
             </motion.div>
           )}
         </AnimatePresence>

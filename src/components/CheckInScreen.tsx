@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowLeft, Check, X } from "lucide-react"
+import { ArrowLeft, Check, Share, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ReflectionRitual } from "@/components/ReflectionRitual"
+import { ShareButton } from "@/components/ShareButton"
 import { SupportScreen } from "@/components/SupportScreen"
 import { detectCrisis } from "@/lib/safety"
 import type { Growth } from "@/lib/growth"
@@ -11,6 +12,7 @@ import { stepMotion } from "@/lib/motion"
 import { pickPhrases } from "@/lib/phrases"
 import type { PlantType } from "@/lib/profile"
 import { isEnough, type ReflectResult } from "@/lib/reflect"
+import { STAGE_ARRIVAL } from "@/lib/stages"
 
 export interface CheckInAnswers {
   didHabit: boolean
@@ -86,6 +88,7 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
   const copy = didHabit === false ? NO_COPY : YES_COPY
 
   const wokeUp = before.dormant && !growth.dormant
+  const newStage = growth.stage !== before.stage
 
   // What the plant takes in while we wait: pieces of what they just wrote.
   const phrases = useMemo(() => pickPhrases([howItWent, reason]), [howItWent, reason])
@@ -251,13 +254,27 @@ export function CheckInScreen({ goalName, onReflect, onComplete, onReply, onExit
             wokeUp={wokeUp}
             phrases={phrases}
             reply={reply}
-            title={wokeUp ? "Your plant is awake again." : copy.confirmTitle}
+            title={wokeUp ? "Your plant is awake again." : newStage ? STAGE_ARRIVAL[growth.stage] : copy.confirmTitle}
             subtitle={
               wokeUp
                 ? "Two days in a row did it. See you tomorrow."
                 : didHabit && growth.dormant
                   ? "It's starting to stir. One more day in a row wakes it up."
                   : copy.confirmSub
+            }
+            extra={
+              newStage &&
+              !growth.dormant && (
+                <ShareButton
+                  plantType={plantType}
+                  growth={growth}
+                  habit={goalName}
+                  className="press mt-1 flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-primary"
+                >
+                  <Share className="size-4" aria-hidden />
+                  Share your plant
+                </ShareButton>
+              )
             }
             onContinue={() => setStep(5)}
             onExit={onExit}

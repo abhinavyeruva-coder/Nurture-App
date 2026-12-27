@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react"
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "motion/react"
+import { X } from "lucide-react"
 import { Dialog } from "radix-ui"
 import { Button } from "@/components/ui/button"
 
@@ -15,6 +16,8 @@ interface BottomSheetProps {
   badge?: ReactNode
   closeLabel: string
   children: ReactNode
+  /** replaces the close button; an X then sits by the title */
+  footer?: ReactNode
   /** optional button that opens the sheet */
   trigger?: ReactNode
 }
@@ -23,7 +26,7 @@ interface BottomSheetProps {
  * A sheet that slides up from the bottom and closes by swiping down, tapping
  * outside, Escape, or its button. Radix handles focus and screen readers.
  */
-export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, children, trigger }: BottomSheetProps) {
+export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, children, footer, trigger }: BottomSheetProps) {
   const reduce = useReducedMotion() ?? false
   const drag = useDragControls()
   const body = useRef<HTMLDivElement>(null)
@@ -90,6 +93,14 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                   <div className="flex items-center justify-between gap-3">
                     <Dialog.Title className="heading text-2xl text-foreground">{title}</Dialog.Title>
                     {badge}
+                    {footer && (
+                      <Dialog.Close
+                        aria-label={closeLabel}
+                        className="press -my-2 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-well"
+                      >
+                        <X className="size-5" />
+                      </Dialog.Close>
+                    )}
                   </div>
                 </div>
                 <div
@@ -109,9 +120,11 @@ export function BottomSheet({ open, onOpenChange, title, badge, closeLabel, chil
                     "touch-none px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-4 " + (scrolls ? "border-t border-hairline" : "")
                   }
                 >
-                  <Dialog.Close asChild>
-                    <Button size="cta">{closeLabel}</Button>
-                  </Dialog.Close>
+                  {footer ?? (
+                    <Dialog.Close asChild>
+                      <Button size="cta">{closeLabel}</Button>
+                    </Dialog.Close>
+                  )}
                 </div>
                 {/* covers the gap if the spring overshoots */}
                 <div className="absolute inset-x-0 top-full h-24 bg-card" aria-hidden />
