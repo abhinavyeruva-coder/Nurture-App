@@ -157,7 +157,7 @@ export function LivingPlant({ type, growth: { stage, dormant }, animateIn, tappa
               ))}
             </div>
           </div>
-          {(stage === "seed" || dormant) && picture("ground")}
+          {picture("ground")}
           {animateIn && stage !== "seed" && (
             <svg viewBox="0 0 64 66" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
               <SoilPuff delay={0.05} />
