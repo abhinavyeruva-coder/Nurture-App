@@ -62,8 +62,8 @@ export interface ReflectResponse {
 export interface ReflectResult {
   text: string
   needsSupport: boolean
-  /** "fallback" replies are canned, so they must not carry the AI label */
-  source: "ai" | "fallback"
+  /** only "ai" replies were written by the AI, so only they carry its label */
+  source: "ai" | "fallback" | "offline"
 }
 
 /**
@@ -80,6 +80,17 @@ export const FALLBACK_RESPONSES = [
 export function pickFallback(): ReflectResult {
   const text = FALLBACK_RESPONSES[Math.floor(Math.random() * FALLBACK_RESPONSES.length)]
   return { text, needsSupport: false, source: "fallback" }
+}
+
+/** Said plainly, so nobody waits for a reply that isn't coming. Same rules as the fallbacks. */
+export const OFFLINE_RESPONSE = "You're offline, so there's no reply today. What you wrote is saved right here."
+
+function isOffline(): boolean {
+  return navigator.onLine === false
+}
+
+function noReply(): ReflectResult {
+  return isOffline() ? { text: OFFLINE_RESPONSE, needsSupport: false, source: "offline" } : pickFallback()
 }
 
 /** Crisis language never leaves the device, including what onboarding saved. */
@@ -153,6 +164,7 @@ const TIMEOUT_MS = 9000
  * try would just keep someone waiting.
  */
 export async function fetchReflection(req: ReflectRequest): Promise<ReflectResult> {
+  if (isOffline()) return noReply()
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
@@ -177,5 +189,5 @@ export async function fetchReflection(req: ReflectRequest): Promise<ReflectResul
       clearTimeout(timer)
     }
   }
-  return pickFallback()
+  return noReply()
 }

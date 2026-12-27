@@ -43,7 +43,7 @@ const PLANT_OPTIONS: { id: PlantType; name: string }[] = [
 ]
 
 const inputBase =
-  "w-full rounded-2xl border-none bg-card px-4 text-base shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  "w-full rounded-2xl border-none bg-card px-4 text-base shadow-raised placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 export function OnboardingFlow({ onComplete, onRestore, replant }: OnboardingFlowProps) {
   const known = replant?.kind === "again" ? replant.profile : undefined

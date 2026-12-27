@@ -132,7 +132,7 @@ function Note({ reply, reduce }: { reply: ReflectResult; reduce: boolean }) {
         transition={{ duration: 0.6, delay: 0.25 }}
         className="flex items-center justify-center gap-2.5"
       >
-        <p className="eyebrow">From your plant's corner</p>
+        <p className="eyebrow">{reply.source === "offline" ? "No connection" : "From your plant's corner"}</p>
         {reply.source === "ai" && <AiLabel />}
       </motion.div>
       <p

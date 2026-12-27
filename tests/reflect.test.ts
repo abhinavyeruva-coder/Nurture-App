@@ -6,6 +6,7 @@ import type { UserProfile } from "../src/lib/profile.ts"
 import {
   FALLBACK_RESPONSES,
   buildReflectRequest,
+  OFFLINE_RESPONSE,
   fetchReflection,
   isEnough,
   type ReflectRequest,
@@ -271,4 +272,26 @@ test("answers need 15 characters, but crisis language never has to wait", () => 
   assert.equal(isEnough("ok" + " ".repeat(20)), false)
   assert.equal(isEnough("kinda tired, ok"), true)
   assert.equal(isEnough("kms"), true)
+})
+
+test("offline, the answer comes at once and nothing is sent", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+  const realFetch = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = (async () => {
+    calls++
+    throw new TypeError("offline")
+  }) as typeof fetch
+  Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true })
+  try {
+    assert.deepEqual(await fetchReflection(buildReflectRequest(profile, today, TODAY)), {
+      text: OFFLINE_RESPONSE,
+      needsSupport: false,
+      source: "offline",
+    })
+    assert.equal(calls, 0)
+  } finally {
+    globalThis.fetch = realFetch
+    if (original) Object.defineProperty(globalThis, "navigator", original)
+  }
 })

@@ -148,7 +148,7 @@ export function GrowthLogScreen({ goalName, when, why, entries, today, onBack }:
               // Empty day — neutral, not tappable.
               return (
                 <div key={key} className="relative aspect-square">
-                  <span className={tile + (key > today ? " text-muted-foreground/55" : isToday ? " text-foreground" : " text-muted-foreground")}>{day}</span>
+                  <span className={tile + (key > today ? " text-muted-foreground/85" : isToday ? " text-foreground" : " text-muted-foreground")}>{day}</span>
                 </div>
               )
             }
